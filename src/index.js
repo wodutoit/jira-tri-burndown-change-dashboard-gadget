@@ -642,74 +642,57 @@ function graceCutoffMs(startDateISO, graceWindowHours) {
   return new Date(startDateISO).getTime() + graceWindowHours * 3600 * 1000;
 }
 
+// Board-state scope model, shared by TRI Burndown, TRI Scope Change and
+// Capacity's Scrum "Get SP Count" so they can never disagree. An issue is in
+// scope at instant `ms` iff it was in the sprint then (Sprint-field add/remove
+// events replayed in order, so remove + re-add is handled) AND its status then
+// doesn't map to 'excluded' (e.g. Not Required). This mirrors what Jira's board
+// shows at that moment, rather than accumulating add/remove/excluded deltas.
+function inSprintAt(issue, ms) {
+  const evs = issue.sprintEvents;
+  if (!evs.length) return !issue.created || Date.parse(issue.created) <= ms;
+  let inSprint = evs[0].type === 'removed'; // first event is a removal => in from the start
+  for (const ev of evs) {
+    if (Date.parse(ev.ts) <= ms) inSprint = ev.type === 'added';
+    else break;
+  }
+  return inSprint;
+}
+
+function inScopeAt(issue, statusMapping, ms) {
+  if (!inSprintAt(issue, ms)) return false;
+  return statusMapping[statusAt(issue.transitions, ms, issue.currentStatus)] !== 'excluded';
+}
+
 function computeScopeFoundation(sprint, issueData, statusMapping, bizDays, graceWindowHours = 12) {
-  const startDate = bizDays[0];
-  const endDate   = bizDays[bizDays.length - 1];
   const cutoffMs = graceCutoffMs(sprint.startDate, graceWindowHours);
 
+  // Committed scope = board state at the end of the grace window (anything
+  // added within it is commitment, not creep — including carry-overs logged
+  // at the instant the sprint starts, and tickets already Not Required then).
   const initialCommitted = {};
-  const scopeDeltaByDay  = {};
-  const removedTsByKey   = {};
-  const nrTsByKey        = {};
-
-  const addDelta = (day, sp) => {
-    if (day >= startDate && day <= endDate) scopeDeltaByDay[day] = (scopeDeltaByDay[day] || 0) + sp;
-  };
-
   for (const [key, issue] of Object.entries(issueData)) {
-    const sp = issue.sp || 0;
-    const firstAdd = issue.sprintEvents.find(e => e.type === 'added');
-    const firstRemove = issue.sprintEvents.find(e => e.type === 'removed');
-    if (firstRemove) removedTsByKey[key] = firstRemove.ts;
+    if (inScopeAt(issue, statusMapping, cutoffMs)) initialCommitted[key] = issue.sp || 0;
+  }
+  const initialScope = Object.values(initialCommitted).reduce((s, v) => s + v, 0);
 
-    // Committed scope: in sprint from the start (no add event, or created before
-    // the sprint even existed) or added within the grace window.
-    // A ticket already in an "excluded" status (e.g. Not Required) at the
-    // cutoff isn't committed scope. Without this check its SP was counted
-    // here and the later excluded-transition deduction was dropped as
-    // out-of-range whenever the transition predated the sprint (ZEN Sprint
-    // 13: 35 SP of already-Not-Required carry-overs inflated every series).
-    const excludedAt = ms => statusMapping[statusAt(issue.transitions, ms, issue.currentStatus)] === 'excluded';
-    const addTs = firstAdd?.ts ?? issue.created;
-    let counted = false;
-    if ((!addTs || Date.parse(addTs) <= cutoffMs) && !excludedAt(cutoffMs)) {
-      initialCommitted[key] = sp;
-      counted = true;
+  // Per-day net delta = change in board-state scope across each business day,
+  // so initialScope + running sum of deltas always equals the burndown's scope.
+  // Scope is never measured before the cutoff (a grace window longer than a day
+  // must not turn into a spurious negative delta on day 1).
+  const scopeDeltaByDay = {};
+  let prev = initialScope;
+  for (const day of bizDays) {
+    const scopeMs = Math.max(Date.parse(day + 'T23:59:59.999Z'), cutoffMs);
+    let scope = 0;
+    for (const issue of Object.values(issueData)) {
+      if (inScopeAt(issue, statusMapping, scopeMs)) scope += issue.sp || 0;
     }
-
-    // Every add/remove event nudges the running scope on the day it happened —
-    // except one already folded into initialScope above (any add/remove at or
-    // before the grace cutoff). Carrying an unfinished ticket into the next
-    // sprint logs a Sprint-field "added" event timestamped right at (or
-    // within the grace window of) the new sprint's start — exactly the kind
-    // of event `addTs <= cutoffMs` above already counts as committed, not
-    // scope creep. Without this skip, that same event ALSO landed as a
-    // same-day scope-change delta here, double-counting every carried-over
-    // ticket's SP as a spurious "added" event on day 1 (reported 2026-08-13,
-    // real repro: ZEN-1123/1127/1129 carried into Sprint 11 at the moment it
-    // started). snapToBizDay only rolls weekends → Monday; pre-sprint weekday
-    // events return a date before startDate and are filtered out by
-    // addDelta's range check regardless.
-    for (const ev of issue.sprintEvents) {
-      if (Date.parse(ev.ts) <= cutoffMs) continue;
-      // Adding/removing an already-excluded ticket moves no scope.
-      if (excludedAt(Date.parse(ev.ts))) continue;
-      if (ev.type === 'added') counted = true;
-      addDelta(snapToBizDay(ev.ts), ev.type === 'added' ? sp : -sp);
-    }
-
-    // First transition into an "excluded" status (e.g. "Not Required") removes
-    // the ticket's SP from scope on that day.
-    const nrTrans = issue.transitions.find(t => statusMapping[t.to] === 'excluded');
-    if (nrTrans) {
-      nrTsByKey[key] = nrTrans.ts;
-      // Only deduct scope that was actually counted (see excludedAt above).
-      if (counted && Date.parse(nrTrans.ts) > cutoffMs) addDelta(snapToBizDay(nrTrans.ts), -sp);
-    }
+    if (scope !== prev) scopeDeltaByDay[day] = scope - prev;
+    prev = scope;
   }
 
-  const initialScope = Object.values(initialCommitted).reduce((s, v) => s + v, 0);
-  return { initialScope, initialCommitted, scopeDeltaByDay, removedTsByKey, nrTsByKey, graceCutoffMs: cutoffMs };
+  return { initialScope, initialCommitted, scopeDeltaByDay, graceCutoffMs: cutoffMs };
 }
 
 // The commitment grace window comes from the space's Capacity settings, not
@@ -759,18 +742,17 @@ function computeBurndown(sprint, issueData, statusMapping, graceWindowHours, cli
   const bizDays       = getBusinessDays(startDate, endDate);
   if (!bizDays.length) return null;
 
-  const { initialScope, scopeDeltaByDay, removedTsByKey, nrTsByKey } =
+  const { initialScope, graceCutoffMs: cutoffMs } =
     computeScopeFoundation(sprint, issueData, statusMapping, bizDays, graceWindowHours);
 
   const allKeys = Object.keys(issueData);
   const n = bizDays.length;
 
-  // First 'done' transition per key
-  const doneTsByKey = {};
-  for (const key of allKeys) {
-    const t = issueData[key].transitions.find(t => statusMapping[t.to] === 'done');
-    if (t) doneTsByKey[key] = t.ts;
-  }
+  // Board-state model (shared with Scope Change / Capacity via inScopeAt): for
+  // each day, scope and remaining are derived from what was actually on the
+  // board at that day's end — an issue counts only if it was in the sprint then
+  // and isn't in an excluded status; its done/dev/review phase is its status AT
+  // THAT TIME, not "ever transitioned to done". Matches Jira's own board.
 
   const labels          = [];
   const idealSeries     = [];
@@ -782,7 +764,6 @@ function computeBurndown(sprint, issueData, statusMapping, graceWindowHours, cli
 
   for (let i = 0; i < n; i++) {
     const day = bizDays[i];
-    runningScope += (scopeDeltaByDay[day] || 0);
 
     idealSeries.push(n > 1 ? Math.round(initialScope * (n - 1 - i) / (n - 1) * 10) / 10 : 0);
     labels.push(dayLabel(day));
@@ -795,24 +776,28 @@ function computeBurndown(sprint, issueData, statusMapping, graceWindowHours, cli
     }
 
     const eodMs = Date.parse(day + 'T23:59:59.999Z');
-    let doneSp = 0, devSp = 0, reviewSp = 0;
+    let scopeSp = 0, doneSp = 0, devSp = 0, reviewSp = 0;
 
     for (const key of allKeys) {
-      const sp = issueData[key].sp || 0;
+      const issue = issueData[key];
+      const sp = issue.sp || 0;
       if (!sp) continue;
-      if (nrTsByKey[key]      && Date.parse(nrTsByKey[key])      <= eodMs) continue;
-      if (removedTsByKey[key] && Date.parse(removedTsByKey[key]) <= eodMs) continue;
+      // Same scope test (and same cutoff floor) as computeScopeFoundation, so
+      // burndown scope == committed + Scope Change deltas by construction.
+      if (!inScopeAt(issue, statusMapping, Math.max(eodMs, cutoffMs))) continue;
+      const phase = statusMapping[statusAt(issue.transitions, eodMs, issue.currentStatus)] || 'backlog';
+      if (phase === 'excluded') continue;
 
-      if (doneTsByKey[key] && Date.parse(doneTsByKey[key]) <= eodMs) doneSp += sp;
-
-      const phase = statusMapping[statusAt(issueData[key].transitions, eodMs, issueData[key].currentStatus)] || 'backlog';
+      scopeSp += sp;
+      if (phase === 'done') doneSp += sp;
       if (phase === 'review' || phase === 'test' || phase === 'done') devSp    += sp;
       if (phase === 'test'   || phase === 'done')                     reviewSp += sp;
     }
 
-    devRemSeries.push(Math.round((runningScope - devSp)    * 10) / 10);
-    reviewRemSeries.push(Math.round((runningScope - reviewSp) * 10) / 10);
-    remainSeries.push(Math.round((runningScope - doneSp)   * 10) / 10);
+    runningScope = scopeSp;
+    devRemSeries.push(Math.round((scopeSp - devSp)    * 10) / 10);
+    reviewRemSeries.push(Math.round((scopeSp - reviewSp) * 10) / 10);
+    remainSeries.push(Math.round((scopeSp - doneSp)   * 10) / 10);
   }
 
   return {
@@ -889,12 +874,17 @@ function computeScopeChangeData(sprint, issueData, statusMapping, graceWindowHou
       if (day < startDate || day > endDate) continue;
       events.push({ key, summary: issue.summary, ts: ev.ts, sp: ev.type === 'added' ? sp : -sp });
     }
+    // Moving into / out of an excluded status (e.g. Not Required) takes the
+    // ticket's SP out of / back into scope — but only while it's in the sprint.
     for (const t of issue.transitions) {
-      if (statusMapping[t.to] === 'excluded' && Date.parse(t.ts) > cutoffMs) {
-        const day = snapToBizDay(t.ts);
-        if (day < startDate || day > endDate) continue;
-        events.push({ key, summary: issue.summary, ts: t.ts, sp: -sp });
-      }
+      if (Date.parse(t.ts) <= cutoffMs) continue;
+      const toEx = statusMapping[t.to] === 'excluded';
+      const fromEx = statusMapping[t.from] === 'excluded';
+      if (toEx === fromEx) continue;
+      if (!inSprintAt(issue, Date.parse(t.ts))) continue;
+      const day = snapToBizDay(t.ts);
+      if (day < startDate || day > endDate) continue;
+      events.push({ key, summary: issue.summary, ts: t.ts, sp: toEx ? -sp : sp });
     }
   }
   events.sort((a, b) => a.key.localeCompare(b.key));
