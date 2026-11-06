@@ -30,7 +30,9 @@ export function fmtDate(iso) {
 // Editable number cell, save-on-blur. `value == null` shows `fallback` in a
 // muted color until the user actually edits it (e.g. Capacity defaulting to
 // Base Capacity until overridden per row).
-export function InlineNumberField({ value, fallback, editable = true, onCommit }) {
+// `manual` = the stored value was hand-typed (not counted from Jira): green
+// border, until "Get SP Count"/"Get Velocity" is clicked for that cell.
+export function InlineNumberField({ value, fallback, editable = true, manual = false, onCommit }) {
   const [local, setLocal] = useState(value != null ? value : (fallback ?? ''));
   useEffect(() => { setLocal(value != null ? value : (fallback ?? '')); }, [value, fallback]);
   const isOverride = value != null;
@@ -39,13 +41,23 @@ export function InlineNumberField({ value, fallback, editable = true, onCommit }
     return <span style={{ fontSize: 12, color: 'var(--text-subtle)' }}>{local === '' ? '—' : local}</span>;
   }
 
+  // Only a real change counts as an edit — merely focusing and leaving the cell
+  // must not save it (and so must not flag it as manually overridden).
+  const handleBlur = () => {
+    const next = local === '' ? null : Number(local);
+    const shown = value != null ? value : (fallback ?? null);
+    if (next === shown || (value == null && next === null)) return;
+    onCommit(next);
+  };
+
   return (
     <input
       type="number" min={0}
       value={local}
       onChange={e => setLocal(e.target.value === '' ? '' : Number(e.target.value))}
-      onBlur={() => onCommit(local === '' ? null : Number(local))}
-      style={{ ...S.numInput, borderColor: isOverride ? 'var(--brand)' : 'var(--border)', fontWeight: isOverride ? 800 : 500 }}
+      onBlur={handleBlur}
+      title={manual ? 'Manually entered — click the Get button to recalculate from Jira' : undefined}
+      style={{ ...S.numInput, borderColor: manual ? 'var(--ok)' : isOverride ? 'var(--brand)' : 'var(--border)', fontWeight: isOverride ? 800 : 500 }}
     />
   );
 }
@@ -65,7 +77,7 @@ export function HideClosedToggle({ checked, onChange, label }) {
 // Kanban) without this component needing to know which.
 export function CapacityTableRow({
   name, dateRangeText, baseCapacitySp,
-  capacitySp, committedSp, velocitySp,
+  capacitySp, committedSp, velocitySp, committedManual = false, velocityManual = false,
   velocityEditable, committedLoading, velocityLoading,
   onCapacityChange, onCommittedChange, onGetCommitted, onVelocityChange, onGetVelocity,
   statusSlot, releaseSlot, actionsSlot,
@@ -81,7 +93,7 @@ export function CapacityTableRow({
       </td>
       <td style={S.td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <InlineNumberField value={committedSp} fallback={0} onCommit={onCommittedChange} />
+          <InlineNumberField value={committedSp} fallback={0} manual={committedManual} onCommit={onCommittedChange} />
           <button onClick={onGetCommitted} disabled={committedLoading} style={S.smallBtn}>
             {committedLoading ? 'Getting…' : 'Get SP Count'}
           </button>
@@ -89,7 +101,7 @@ export function CapacityTableRow({
       </td>
       <td style={S.td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <InlineNumberField value={velocitySp} fallback={0} editable={velocityEditable} onCommit={onVelocityChange} />
+          <InlineNumberField value={velocitySp} fallback={0} editable={velocityEditable} manual={velocityManual} onCommit={onVelocityChange} />
           <button onClick={onGetVelocity} disabled={velocityLoading} style={S.smallBtn}>
             {velocityLoading ? 'Getting…' : 'Get Velocity'}
           </button>

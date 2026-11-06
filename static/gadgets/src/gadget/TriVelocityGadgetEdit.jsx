@@ -16,6 +16,8 @@ export default function TriVelocityGadgetEdit() {
   const [showTotal, setShowTotal] = useState(false);
   const [onlyShowTotal, setOnlyShowTotal] = useState(false);
   const [showCapacityBar, setShowCapacityBar] = useState(true);
+  const [chartMode, setChartMode] = useState('grouped');
+  const [showAverage, setShowAverage] = useState(false);
   const [useDashboardFilter, setUseDashboardFilter] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -35,6 +37,8 @@ export default function TriVelocityGadgetEdit() {
       setShowTotal(!!cfg.showTotal);
       setOnlyShowTotal(!!cfg.onlyShowTotal);
       setShowCapacityBar(cfg.showCapacityBar !== false);
+      setChartMode(cfg.chartMode === 'stacked' ? 'stacked' : 'grouped');
+      setShowAverage(!!cfg.showAverage);
       setUseDashboardFilter(!!cfg.useDashboardFilter);
 
       const savedSpaces = Array.isArray(cfg.spaces) && cfg.spaces.length > 0 ? cfg.spaces : [{ projectKey: '' }];
@@ -65,6 +69,9 @@ export default function TriVelocityGadgetEdit() {
         showTotal: isMulti && (showTotal || onlyShowTotal),
         onlyShowTotal: isMulti && onlyShowTotal,
         showCapacityBar,
+        // Stacking by team only makes sense with 2+ spaces.
+        chartMode: isMulti && chartMode === 'stacked' ? 'stacked' : 'grouped',
+        showAverage: isMulti && chartMode === 'stacked' && showAverage,
         useDashboardFilter: !isMulti && useDashboardFilter,
       });
     } finally {
@@ -121,6 +128,35 @@ export default function TriVelocityGadgetEdit() {
 
       <div style={S.divider} />
 
+      <Section title="Chart mode">
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+          <input type="radio" name="chartMode" checked={chartMode !== 'stacked' || spaces.length < 2} onChange={() => setChartMode('grouped')} />
+          Grouped bars — one row per space, Committed and Velocity side by side
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, marginTop: 6, cursor: spaces.length < 2 ? 'default' : 'pointer', opacity: spaces.length < 2 ? 0.5 : 1 }}>
+          <input
+            type="radio" name="chartMode"
+            disabled={spaces.length < 2}
+            checked={chartMode === 'stacked' && spaces.length > 1}
+            onChange={() => setChartMode('stacked')}
+          />
+          Stacked by team — one chart; each sprint has Committed and Velocity bars stacked by space
+        </label>
+        {spaces.length > 1 && chartMode === 'stacked' && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', marginTop: 10 }}>
+            <input type="checkbox" checked={showAverage} onChange={e => setShowAverage(e.target.checked)} />
+            Add a final "Average" set of bars (mean per space over the visible sprints)
+          </label>
+        )}
+        <div style={S.hint}>
+          {spaces.length < 2
+            ? 'Stacked by team needs two or more spaces.'
+            : 'Sprints are aligned across spaces by recency (latest, previous, …), not by calendar date. Capacity (if shown) is stacked too. The Total chart options are ignored in this mode.'}
+        </div>
+      </Section>
+
+      <div style={S.divider} />
+
       <Section title="Capacity bar">
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
           <input type="checkbox" checked={showCapacityBar} onChange={e => setShowCapacityBar(e.target.checked)} />
@@ -144,7 +180,7 @@ export default function TriVelocityGadgetEdit() {
         </>
       )}
 
-      {spaces.length > 1 && (
+      {spaces.length > 1 && chartMode !== 'stacked' && (
         <>
           <div style={S.divider} />
           <Section title="Total chart">

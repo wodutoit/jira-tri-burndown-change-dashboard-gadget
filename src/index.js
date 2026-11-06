@@ -2669,7 +2669,8 @@ resolver.define('setSprintCommittedSp', async ({ payload }) => {
       committedSplit: null,
       committedNoEstimate: null,
       // Marks the number as typed, not counted, so a bulk status refresh leaves it alone.
-      committedManual: true,
+      // Clearing the cell (null) removes the override. "Get SP Count" resets it.
+      committedManual: committedSp != null,
     });
     return { ok: true };
   } catch (e) {
@@ -2698,7 +2699,8 @@ resolver.define('getSprintVelocitySp', async ({ payload }) => {
     if (mapErr) return { error: mapErr };
     const settings = await getCapacitySettingsFor(projectKey);
     const velocitySp = computeVelocity(issueData, statusMapping, new Set(settings.excludedDoneStatuses));
-    await updateCapacityRow(projectKey, sprintId, { velocitySp, velocityAt: new Date().toISOString() });
+    // A manual "Get Velocity" click is an explicit recount: it clears the hand-typed flag.
+    await updateCapacityRow(projectKey, sprintId, { velocitySp, velocityAt: new Date().toISOString(), velocityManual: false });
     return { velocitySp };
   } catch (e) {
     return { error: e.message };
@@ -2722,6 +2724,7 @@ resolver.define('setSprintVelocitySp', async ({ payload }) => {
     await updateCapacityRow(projectKey, sprintId, {
       velocitySp: velocitySp == null ? null : Number(velocitySp),
       velocityAt: new Date().toISOString(),
+      velocityManual: velocitySp != null,
     });
     return { ok: true };
   } catch (e) {
@@ -2844,8 +2847,10 @@ resolver.define('saveKanbanIteration', async ({ payload }) => {
       labelFilter: iteration.labelFilter || '',
       committedSp: existing?.committedSp ?? null,
       committedAt: existing?.committedAt ?? null,
+      committedManual: existing?.committedManual ?? false,
       velocitySp: existing?.velocitySp ?? null,
       velocityAt: existing?.velocityAt ?? null,
+      velocityManual: existing?.velocityManual ?? false,
       releaseId: existing?.releaseId ?? null,
       createdAt: existing?.createdAt || now,
       updatedAt: now,
@@ -3071,7 +3076,7 @@ resolver.define('getIterationCommittedSp', async ({ payload }) => {
     const committedSp = computeIterationCommitted(issueData, committedStatuses, cutoffMs, labelFilter);
 
     const next = iterations.map(it => it.id === iterationId
-      ? { ...it, committedSp, committedAt: new Date().toISOString() } : it);
+      ? { ...it, committedSp, committedAt: new Date().toISOString(), committedManual: false } : it);
     await saveIterations(projectKey, next);
     return { committedSp };
   } catch (e) {
@@ -3086,7 +3091,7 @@ resolver.define('setIterationCommittedSp', async ({ payload }) => {
     const iterations = await getIterations(projectKey);
     if (!iterations.some(it => it.id === iterationId)) return { error: 'Iteration not found.' };
     const next = iterations.map(it => it.id === iterationId
-      ? { ...it, committedSp: committedSp == null ? null : Number(committedSp), committedAt: new Date().toISOString() }
+      ? { ...it, committedSp: committedSp == null ? null : Number(committedSp), committedAt: new Date().toISOString(), committedManual: committedSp != null }
       : it);
     await saveIterations(projectKey, next);
     return { ok: true };
@@ -3123,7 +3128,7 @@ resolver.define('getIterationVelocitySp', async ({ payload }) => {
     );
 
     const next = iterations.map(it => it.id === iterationId
-      ? { ...it, velocitySp, velocityAt: new Date().toISOString() } : it);
+      ? { ...it, velocitySp, velocityAt: new Date().toISOString(), velocityManual: false } : it);
     await saveIterations(projectKey, next);
     return { velocitySp };
   } catch (e) {
@@ -3140,7 +3145,7 @@ resolver.define('setIterationVelocitySp', async ({ payload }) => {
     if (!iteration) return { error: 'Iteration not found.' };
     if (iteration.status !== 'completed') return { error: 'Velocity can only be hand-edited once the iteration is Completed.' };
     const next = iterations.map(it => it.id === iterationId
-      ? { ...it, velocitySp: velocitySp == null ? null : Number(velocitySp), velocityAt: new Date().toISOString() }
+      ? { ...it, velocitySp: velocitySp == null ? null : Number(velocitySp), velocityAt: new Date().toISOString(), velocityManual: velocitySp != null }
       : it);
     await saveIterations(projectKey, next);
     return { ok: true };

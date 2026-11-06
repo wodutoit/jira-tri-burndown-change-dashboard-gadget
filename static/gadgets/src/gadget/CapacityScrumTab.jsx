@@ -242,6 +242,8 @@ export default function CapacityScrumTab({
               capacitySp={sprint.capacitySp}
               committedSp={sprint.committedSp}
               velocitySp={sprint.velocitySp}
+              committedManual={!!sprint.committedManual}
+              velocityManual={!!sprint.velocityManual}
               velocityEditable={sprint.state === 'closed'}
               committedLoading={committedLoadingIds.has(sprint.id)}
               velocityLoading={velocityLoadingIds.has(sprint.id)}

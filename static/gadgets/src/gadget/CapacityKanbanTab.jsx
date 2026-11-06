@@ -193,6 +193,8 @@ export default function CapacityKanbanTab({
               capacitySp={it.capacitySp}
               committedSp={it.committedSp}
               velocitySp={it.velocitySp}
+              committedManual={!!it.committedManual}
+              velocityManual={!!it.velocityManual}
               velocityEditable={it.status === 'completed'}
               committedLoading={committedLoadingIds.has(it.id)}
               velocityLoading={velocityLoadingIds.has(it.id)}

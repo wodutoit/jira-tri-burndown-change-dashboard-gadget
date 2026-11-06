@@ -46,7 +46,7 @@ export function useCapacityRows({
   };
 
   const handleCommittedChange = async (id, committedSp) => {
-    patchRow(id, { committedSp });
+    patchRow(id, { committedSp, committedManual: committedSp != null });
     await invoke(setCommittedResolver, { projectKey, [idField]: id, committedSp });
   };
 
@@ -65,7 +65,7 @@ export function useCapacityRows({
   };
 
   const handleVelocityChange = async (id, velocitySp) => {
-    patchRow(id, { velocitySp });
+    patchRow(id, { velocitySp, velocityManual: velocitySp != null });
     return invoke(setVelocityResolver, { projectKey, [idField]: id, velocitySp });
   };
 
@@ -74,7 +74,7 @@ export function useCapacityRows({
     try {
       const res = await invoke(getVelocityResolver, { projectKey, [idField]: id, spFieldId });
       if (res.error) { setError(res.error); return res; }
-      patchRow(id, { velocitySp: res.velocitySp, velocityAt: new Date().toISOString() });
+      patchRow(id, { velocitySp: res.velocitySp, velocityAt: new Date().toISOString(), velocityManual: false });
       return res;
     } finally {
       setVelocityLoadingIds(prev => { const n = new Set(prev); n.delete(id); return n; });
