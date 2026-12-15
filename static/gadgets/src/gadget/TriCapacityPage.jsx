@@ -51,7 +51,9 @@ export default function TriCapacityPage() {
   const confluenceReady = !!(settings?.confluenceExportEnabled && settings?.confluenceSpaceId);
 
   return (
-    <div style={{ ...S.wrap, maxWidth: 1100 }}>
+    // The Sprints/Iterations table reads best at a fixed width; the availability
+    // grids use the whole page so more days fit without scrolling.
+    <div style={{ ...S.wrap, maxWidth: tab === 'availability' ? 'none' : 1100 }}>
       <h2 style={{ margin: 0, fontSize: 16, color: 'var(--text)' }}>Capacity</h2>
 
       {error && <div style={S.error}>{error}</div>}
