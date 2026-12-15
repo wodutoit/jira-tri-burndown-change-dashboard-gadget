@@ -825,10 +825,19 @@ function register(resolver, deps) {
       const ctx = await loadTeamContext(sp.projectKey);
       const periods = picked.map(({ r, start, end }) => {
         const res = computeWith(ctx, sp.projectKey, start, end, sp.settings.baseCapacitySp);
+        const gapRoles = {};
+        res.gaps.forEach(g => { (gapRoles[g.date] = gapRoles[g.date] || []).push(g.role); });
         return {
           id: String(r.id), name: r.name || String(r.id), start, end, state: r.state || r.status || null,
           ...periodSummary(res),
-          people: withPeople ? Object.fromEntries(res.rows.map(row => [row.accountId, { lost: row.stats.lv + row.stats.hol, max: row.stats.max }])) : undefined,
+          // Team availability and short roles for each working day (no personal data).
+          days: Object.fromEntries(Object.entries(res.daily).map(([d, v]) => [d, { ...v, gaps: gapRoles[d] || [] }])),
+          people: withPeople ? Object.fromEntries(res.rows.map(row => [row.accountId, {
+            lost: row.stats.lv + row.stats.hol, max: row.stats.max, avail: row.stats.avail,
+            // Day states only (same detail as the Sprint grid); no other team's key.
+            states: Object.fromEntries(Object.entries(row.states).map(([d, st]) => [d,
+              st.s === 'ph' ? { s: 'ph', name: st.name } : st.s === 'cov' ? { s: 'cov', role: st.role } : { s: st.s }])),
+          }])) : undefined,
         };
       }).sort((a, b) => (a.start < b.start ? -1 : 1));
       const names = withPeople ? await displayNames(ctx.team.members.map(m => m.accountId)) : {};

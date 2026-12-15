@@ -2,13 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { invoke, view } from '@forge/bridge';
 import { localTodayISO } from './gadgetUtils';
 import { useDashboardReleaseFilter } from './useDashboardReleaseFilter';
-import { toUtcMs, addDaysISO, fmtDay, n1, pct, toneOf, TONE, roleName, utcOffsetMinutes } from './availabilityUi';
+import { addDaysISO, dowISO, dayName, fmtDay, n1, pct, toneOf, TONE, roleName, initials, avatarColour, utcOffsetMinutes } from './availabilityUi';
+import { STATE_STYLE } from './AvailabilityDayGrid';
 
-const LABEL_W = 130;
+const LABEL_W = 200;
+const CELL = { height: 26, minWidth: 20, borderRadius: 3, display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 700 };
+const WE = { ...STATE_STYLE.we, minWidth: 7, height: 26, borderRadius: 3 };
+const isWeekend = d => { const w = dowISO(d); return w === 0 || w === 6; };
 
-// TRI Team Availability — one release across spaces. Each space's sprints or
-// iterations sit on one shared date axis (schedules rarely line up), shaded by
-// team availability, with a red badge for coverage-gap days. Kanban spaces
+// TRI Team Availability — one release across spaces, as a day grid like the
+// Capacity page: every space shares one date axis; each space has a strip of its
+// sprints or iterations, the team's availability per day and its coverage-gap
+// days, and (for spaces the viewer can browse, names on) a row per person. Kanban spaces
 // follow the Scrum spaces' release timeframe; with only Kanban spaces the
 // gadget shows their active and future iterations.
 export default function TriTeamAvailabilityGadgetView() {
@@ -17,7 +22,7 @@ export default function TriTeamAvailabilityGadgetView() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [fetching, setFetching] = useState(false);
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(null); // Set of expanded projectKeys (null = default)
 
   const useFilter = !!config?.useDashboardFilter;
   const { filter, filterLoading } = useDashboardReleaseFilter(useFilter);
@@ -58,30 +63,27 @@ export default function TriTeamAvailabilityGadgetView() {
   const autoLabel = kanbanOnly ? 'Active and future iterations' : 'Auto — next release per space';
   const timeframeNote = r => (r.timeframe === 'overlap' ? ' · iterations in this timeframe' : r.timeframe === 'active-future' ? ' · active and future iterations' : '');
 
-  // Shared axis: from the earliest period start to the latest end (or the release date).
+  // Shared axis: every day from the earliest period start to the latest end.
   const starts = allPeriods.map(p => p.start).sort();
   const ends = allPeriods.map(p => p.end).sort();
-  const releaseDates = ok.map(r => r.releaseDate).filter(Boolean).sort();
   const axisStart = starts[0];
-  const axisEnd = [ends[ends.length - 1], releaseDates[releaseDates.length - 1]].filter(Boolean).sort().pop();
-  const span = axisStart && axisEnd ? toUtcMs(addDaysISO(axisEnd, 1)) - toUtcMs(axisStart) : 1;
-  const x = d => Math.max(0, Math.min(100, ((toUtcMs(d) - toUtcMs(axisStart)) / span) * 100));
-  const ticks = [];
-  if (axisStart) {
-    // A tick on each Monday, thinned to at most ~7 labels.
-    let d = axisStart;
-    while (new Date(toUtcMs(d)).getUTCDay() !== 1) d = addDaysISO(d, 1);
-    const all = [];
-    for (; d <= axisEnd; d = addDaysISO(d, 7)) all.push(d);
-    const step = Math.ceil(all.length / 7);
-    all.forEach((t, i) => { if (i % step === 0) ticks.push(t); });
-  }
+  const axisEnd = ends[ends.length - 1];
+  const dates = [];
+  if (axisStart) for (let d = axisStart; d <= axisEnd && dates.length < 400; d = addDaysISO(d, 1)) dates.push(d);
+  const sep = d => (dowISO(d) === 1 && d !== axisStart ? { borderLeft: '2px solid var(--border)' } : null);
+  const namesOn = config.showNames !== false;
+  const openSet = open || new Set(ok.length && namesOn && ok[0].people ? [ok[0].projectKey] : []);
+  const toggle = k => setOpen(() => { const n = new Set(openSet); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
   let A = 0, M = 0, G = 0;
   allPeriods.forEach(p => { A += p.available; M += p.maximum; G += Object.values(p.gaps || {}).reduce((a, n) => a + n, 0); });
   const lowest = ok.flatMap(r => r.periods.map(p => ({ space: r.name, ...p }))).sort((a, b) => a.factor - b.factor)[0];
   const gapRoles = {};
   allPeriods.forEach(p => Object.entries(p.gaps || {}).forEach(([r, n]) => { gapRoles[r] = (gapRoles[r] || 0) + n; }));
+  const short = r => roleName(roles, r).slice(0, 1).toUpperCase();
+  const th = { position: 'sticky', top: 0, background: 'var(--surface-sunken)', color: 'var(--text-subtle)', fontWeight: 600, fontSize: 10, padding: '4px 1px', textAlign: 'center', borderBottom: '1px solid var(--border)', lineHeight: 1.2, whiteSpace: 'nowrap' };
+  const first = { position: 'sticky', left: 0, zIndex: 2, background: 'var(--surface)', padding: '4px 8px', whiteSpace: 'nowrap', textAlign: 'left', minWidth: LABEL_W, maxWidth: LABEL_W, overflow: 'hidden', textOverflow: 'ellipsis' };
+  const td = { padding: 1 };
 
   return (
     <div style={{ padding: '14px 16px 16px', fontFamily: 'inherit', color: 'var(--text)', fontSize: 13, opacity: fetching ? 0.7 : 1 }}>
@@ -99,10 +101,13 @@ export default function TriTeamAvailabilityGadgetView() {
           </label>
         ) : <div style={{ fontWeight: 700 }}>Release: {filter.releaseName || (kanbanOnly ? 'Active and future iterations' : 'Auto')}</div>}
         <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--text-subtle)', flexWrap: 'wrap' }}>
-          {[['ok', '90%+'], ['warn', '75–89%'], ['bad', 'Under 75%']].map(([k, l]) => (
+          {[['ok', 'Team 90%+'], ['warn', '75–89%'], ['bad', 'Under 75%']].map(([k, l]) => (
             <span key={k}><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: TONE[k].bg, border: `1px solid ${TONE[k].text}`, verticalAlign: -1, marginRight: 4 }} />{l}</span>
           ))}
-          <span><i style={{ display: 'inline-grid', placeItems: 'center', width: 14, height: 14, borderRadius: 7, background: 'var(--over)', color: '#fff', fontSize: 9, fontStyle: 'normal', verticalAlign: -2, marginRight: 4 }}>n</i>Coverage gap days</span>
+          {namesOn && [['off', 'Away'], ['half', 'Half day'], ['ph', 'Public holiday']].map(([k, l]) => (
+            <span key={k}><i style={{ ...STATE_STYLE[k], display: 'inline-block', width: 10, height: 10, borderRadius: 2, verticalAlign: -1, marginRight: 4 }} />{l}</span>
+          ))}
+          <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: 'var(--over)', verticalAlign: -1, marginRight: 4 }} />Coverage gap</span>
         </div>
       </div>
 
@@ -118,45 +123,25 @@ export default function TriTeamAvailabilityGadgetView() {
       {allPeriods.length === 0 ? (
         <div style={{ padding: '12px 0', color: 'var(--text-subtlest)', fontSize: 12 }}>{kanbanOnly && !effectiveRelease ? 'No active or future iterations yet. Add them on each space\'s Iterations tab.' : 'No sprints or iterations are mapped to this release yet.'}</div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <div style={{ minWidth: 560 }}>
-            <div style={{ position: 'relative', height: 20, marginLeft: LABEL_W, fontSize: 11, color: 'var(--text-subtlest)' }}>
-              {ticks.map(t => <span key={t} style={{ position: 'absolute', left: `${x(t)}%`, transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>{fmtDay(t)}</span>)}
-            </div>
-            {ok.map(r => (
-              <React.Fragment key={r.projectKey}>
-                <div style={{ display: 'grid', gridTemplateColumns: `${LABEL_W}px minmax(0,1fr)`, alignItems: 'center', minHeight: 50, borderTop: '1px solid var(--border)' }}>
-                  <button onClick={() => config.showNames !== false && setOpen(o => (o === r.projectKey ? null : r.projectKey))}
-                    style={{ textAlign: 'left', background: 'none', border: 'none', padding: '4px 6px 4px 0', color: 'var(--text)', fontFamily: 'inherit', cursor: config.showNames !== false ? 'pointer' : 'default' }}
-                    aria-expanded={open === r.projectKey}>
-                    <strong style={{ fontSize: 13 }}>{config.showNames !== false ? (open === r.projectKey ? '▾ ' : '▸ ') : ''}{r.name}</strong>
-                    <span style={{ display: 'block', fontSize: 11, color: 'var(--text-subtlest)' }}>
-                      {r.boardType === 'kanban' ? 'Kanban' : 'Scrum'} · {r.teamSize} {r.teamSize === 1 ? 'person' : 'people'}{timeframeNote(r)}
-                      {Object.keys(r.roleMinimums || {}).length ? ` · ${Object.entries(r.roleMinimums).map(([k]) => `${r.roleCounts?.[k] || 0} ${roleName(roles, k)}`).join(', ')}` : ''}
-                    </span>
-                  </button>
-                  <div style={{ position: 'relative', height: 38 }}>
-                    {r.periods.map(p => {
-                      const l = x(p.start), w = x(addDaysISO(p.end, 1)) - l;
-                      const tone = TONE[toneOf(p.factor)];
-                      const gaps = Object.values(p.gaps || {}).reduce((a, n) => a + n, 0);
-                      const title = `${r.name} ${p.name} (${fmtDay(p.start)} – ${fmtDay(p.end)}): ${pct(p.factor)} available${p.suggestedSp != null ? `, suggests ${p.suggestedSp} SP` : ''}${gaps ? `; gaps: ${Object.entries(p.gaps).map(([k, n]) => `${roleName(roles, k)} ${n}`).join(', ')}` : ''}`;
-                      return (
-                        <div key={p.id} title={title} style={{ position: 'absolute', left: `${l}%`, width: `${w}%`, top: 3, bottom: 3, borderRadius: 4, background: tone.bg, color: tone.text, border: '2px solid var(--surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: 11, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name} · {pct(p.factor)}</span>
-                          {gaps > 0 && <span style={{ flex: 'none', minWidth: 18, height: 18, borderRadius: 9, background: 'var(--over)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 10, padding: '0 4px' }}>{gaps}</span>}
-                        </div>
-                      );
-                    })}
-                    {r.releaseDate && r.releaseDate >= axisStart && r.releaseDate <= axisEnd && (
-                      <div title={`${r.releaseName} release date ${fmtDay(r.releaseDate)}`} style={{ position: 'absolute', left: `calc(${x(addDaysISO(r.releaseDate, 1))}% - 2px)`, top: 0, bottom: 0, borderLeft: '2px dashed var(--text-subtlest)' }} />
-                    )}
-                  </div>
-                </div>
-                {open === r.projectKey && config.showNames !== false && <PeopleTable r={r} roles={roles} />}
-              </React.Fragment>
-            ))}
-          </div>
+        <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 6 }}>
+          <table style={{ borderCollapse: 'separate', borderSpacing: 0, fontSize: 12, width: '100%' }}>
+            <thead>
+              <tr>
+                <th style={{ ...th, ...first, background: 'var(--surface-sunken)', zIndex: 3, fontSize: 11 }}>Space</th>
+                {dates.map(d => (isWeekend(d)
+                  ? <th key={d} style={{ ...th, width: 7, padding: 0, ...sep(d) }} />
+                  : <th key={d} style={{ ...th, ...sep(d) }}>
+                    {dowISO(d) === 1 || d === axisStart ? <span style={{ display: 'block', color: 'var(--text)', fontWeight: 700 }}>{fmtDay(d)}</span> : null}
+                    {dayName(d).slice(0, 1)}<br />{Number(d.slice(8))}
+                  </th>))}
+                <th style={{ ...th, textAlign: 'right', padding: '4px 8px', fontSize: 11 }}>Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ok.map(r => <SpaceRows key={r.projectKey} r={r} dates={dates} roles={roles} sep={sep} first={first} td={td} short={short}
+                canOpen={namesOn && !!r.people} open={openSet.has(r.projectKey)} onToggle={() => toggle(r.projectKey)} timeframeNote={timeframeNote} />)}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -169,40 +154,126 @@ export default function TriTeamAvailabilityGadgetView() {
   );
 }
 
+// One space: its sprint/iteration strip, team availability per day, coverage
+// gaps, and (when expanded) a row per person with the Sprint grid's cells.
+function SpaceRows({ r, dates, roles, sep, first, td, short, canOpen, open, onToggle, timeframeNote }) {
+  const dayInfo = {}, periodOf = {}, personDay = {};
+  r.periods.forEach(p => {
+    Object.entries(p.days || {}).forEach(([d, v]) => { if (!dayInfo[d]) dayInfo[d] = v; });
+    for (let d = p.start; d <= p.end; d = addDaysISO(d, 1)) if (!periodOf[d]) periodOf[d] = p;
+    Object.entries(p.people || {}).forEach(([id, s]) => {
+      personDay[id] = personDay[id] || {};
+      Object.entries(s.states || {}).forEach(([d, st]) => { if (!personDay[id][d]) personDay[id][d] = st; });
+    });
+  });
+  const tot = r.periods.reduce((a, p) => ({ A: a.A + p.available, M: a.M + p.maximum, G: a.G + Object.values(p.gaps || {}).reduce((x, n) => x + n, 0) }), { A: 0, M: 0, G: 0 });
+  const factor = tot.M ? tot.A / tot.M : 0;
+  const hasMinimums = Object.keys(r.roleMinimums || {}).some(k => r.roleMinimums[k] > 0);
+  const sub = { display: 'block', fontSize: 10, color: 'var(--text-subtlest)', fontWeight: 400 };
+
+  // Strip: one cell per run of days in the same period.
+  const strip = [];
+  for (let i = 0; i < dates.length;) {
+    const p = periodOf[dates[i]];
+    if (!p) { strip.push(<td key={dates[i]} style={{ ...td, ...sep(dates[i]) }} />); i++; continue; }
+    let n = 0;
+    while (i + n < dates.length && periodOf[dates[i + n]] === p) n++;
+    const tone = TONE[toneOf(p.factor)];
+    const gaps = Object.values(p.gaps || {}).reduce((a, x) => a + x, 0);
+    strip.push(
+      <td key={dates[i]} colSpan={n} style={{ padding: 2, ...sep(dates[i]) }}>
+        <div title={`${r.name} ${p.name} (${fmtDay(p.start)} – ${fmtDay(p.end)}): ${pct(p.factor)} available${p.suggestedSp != null ? `, suggests ${p.suggestedSp} SP` : ''}${gaps ? `; ${gaps} coverage gap day${gaps > 1 ? 's' : ''}` : ''}`}
+          style={{ height: 24, borderRadius: 4, background: tone.bg, color: tone.text, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', padding: '0 6px' }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name} · {pct(p.factor)}</span>
+          {gaps > 0 && <span style={{ flex: 'none', minWidth: 16, height: 16, borderRadius: 8, background: 'var(--over)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 10, padding: '0 4px' }}>{gaps}</span>}
+        </div>
+      </td>
+    );
+    i += n;
+  }
+
+  return (
+    <>
+      <tr>
+        <td style={{ ...first, borderTop: '2px solid var(--border)', background: 'var(--surface-sunken)' }}>
+          {canOpen
+            ? <button onClick={onToggle} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} people in ${r.name}`} style={{ border: 'none', background: 'none', color: 'var(--text-subtle)', cursor: 'pointer', padding: '0 6px 0 0', fontFamily: 'inherit' }}>{open ? '▾' : '▸'}</button>
+            : <span style={{ display: 'inline-block', width: 16 }} />}
+          <strong style={{ fontSize: 13 }}>{r.name}</strong>
+          <span style={{ ...sub, marginLeft: 16 }}>
+            {r.boardType === 'kanban' ? 'Kanban' : 'Scrum'} · {r.teamSize} {r.teamSize === 1 ? 'person' : 'people'}{canOpen ? '' : ' · totals only'}{timeframeNote(r)}
+          </span>
+        </td>
+        {strip}
+        <td style={{ padding: '4px 8px', textAlign: 'right', borderTop: '2px solid var(--border)' }}>
+          <span style={{ ...TONE_CHIP(factor) }}>{pct(factor)}</span>
+        </td>
+      </tr>
+      <tr>
+        <td style={{ ...first, paddingLeft: 30, color: 'var(--text-subtle)' }}>Team available</td>
+        {dates.map(d => {
+          const v = dayInfo[d];
+          if (isWeekend(d) || !v || !v.M) return <td key={d} style={{ ...td, ...sep(d) }}>{isWeekend(d) ? <div style={WE} /> : null}</td>;
+          const f = Math.min(1, v.A / v.M), tone = TONE[toneOf(f)];
+          return <td key={d} style={{ ...td, ...sep(d) }}><div title={`${r.name} ${dayName(d)} ${fmtDay(d)}: ${pct(f)} of the team available (${n1(v.A)} of ${n1(v.M)})`} style={{ ...CELL, background: tone.bg, color: tone.text }}>{Math.round(f * 100)}</div></td>;
+        })}
+        <td style={{ padding: '4px 8px', textAlign: 'right', whiteSpace: 'nowrap', color: 'var(--text-subtle)', fontVariantNumeric: 'tabular-nums' }}>{n1(tot.A)} / {n1(tot.M)}</td>
+      </tr>
+      {hasMinimums && (
+        <tr>
+          <td style={{ ...first, paddingLeft: 30, color: 'var(--text-subtle)' }}>
+            Coverage gaps
+            <span style={sub}>{Object.entries(r.roleMinimums).filter(([, n]) => n > 0).map(([k, n]) => `${roleName(roles, k)} ≥ ${n}`).join(', ')}</span>
+          </td>
+          {dates.map(d => {
+            const v = dayInfo[d];
+            if (isWeekend(d)) return <td key={d} style={{ ...td, ...sep(d) }}><div style={WE} /></td>;
+            if (!v) return <td key={d} style={{ ...td, ...sep(d) }} />;
+            const g = v.gaps || [];
+            return <td key={d} style={{ ...td, ...sep(d) }}>{g.length
+              ? <div title={`${dayName(d)} ${fmtDay(d)}: ${g.map(k => roleName(roles, k)).join(', ')} below minimum`} style={{ ...CELL, background: 'var(--over)', color: '#fff' }}>{g.map(short).join('')}</div>
+              : <div style={{ ...CELL, border: '1px solid var(--border-subtle)' }} />}</td>;
+          })}
+          <td style={{ padding: '4px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+            <span style={tot.G ? { ...CHIP, background: 'var(--over-bg)', color: 'var(--over-text)' } : { ...CHIP, background: 'var(--ok-bg)', color: 'var(--ok-text)' }}>{tot.G ? `${tot.G} day${tot.G > 1 ? 's' : ''}` : 'Covered'}</span>
+          </td>
+        </tr>
+      )}
+      {open && (r.people || []).map(m => {
+        let avail = 0, max = 0;
+        r.periods.forEach(p => { const s = p.people?.[m.accountId]; if (s) { avail += s.avail ?? (s.max - s.lost); max += s.max; } });
+        return (
+          <tr key={m.accountId}>
+            <td style={{ ...first, paddingLeft: 30 }}>
+              <span style={{ display: 'inline-grid', placeItems: 'center', width: 20, height: 20, borderRadius: '50%', background: avatarColour(m.accountId), color: '#fff', fontSize: 9, fontWeight: 700, marginRight: 6, verticalAlign: 'middle' }}>{initials(m.displayName)}</span>
+              <span style={{ verticalAlign: 'middle' }}>{m.displayName}</span>
+              <span style={{ color: 'var(--text-subtlest)', fontSize: 11 }}> · {roleName(roles, m.role)}</span>
+            </td>
+            {dates.map(d => {
+              const st = personDay[m.accountId]?.[d];
+              if (!st) return <td key={d} style={{ ...td, ...sep(d) }}>{isWeekend(d) ? <div style={WE} /> : null}</td>;
+              if (st.s === 'we') return <td key={d} style={{ ...td, ...sep(d) }}><div style={WE} /></td>;
+              const label = st.s === 'ph' ? 'H' : st.s === 'half' ? '½' : st.s === 'nwd' ? '–' : st.s === 'out' ? '·' : st.s === 'cov' ? short(st.role) : st.s === 'away-cover' ? 'C' : '';
+              const what = st.s === 'ph' ? st.name : st.s === 'off' ? 'Away' : st.s === 'half' ? 'Half day' : st.s === 'cov' ? `Covering ${roleName(roles, st.role)}` : st.s === 'away-cover' ? 'Covering another team' : st.s === 'nwd' ? 'Not a working day' : st.s === 'out' ? 'Not on the team' : 'Available';
+              return <td key={d} style={{ ...td, ...sep(d) }}><div title={`${m.displayName} · ${dayName(d)} ${fmtDay(d)}: ${what}`} style={{ ...CELL, ...STATE_STYLE[st.s], minWidth: 20, height: 26 }}>{label}</div></td>;
+            })}
+            <td style={{ padding: '4px 8px', textAlign: 'right', whiteSpace: 'nowrap', color: 'var(--text-subtle)', fontVariantNumeric: 'tabular-nums' }}>{n1(avail)} / {n1(max)}</td>
+          </tr>
+        );
+      })}
+    </>
+  );
+}
+
+const CHIP = { display: 'inline-block', fontSize: 11, fontWeight: 700, borderRadius: 3, padding: '1px 6px', whiteSpace: 'nowrap' };
+const TONE_CHIP = f => ({ ...CHIP, background: TONE[toneOf(f)].bg, color: TONE[toneOf(f)].text });
+
 function Kpi({ label, value, sub, danger }) {
   return (
     <div style={{ border: '1px solid var(--border)', borderRadius: 6, padding: '8px 10px' }}>
       <div style={{ fontSize: 11, color: 'var(--text-subtle)' }}>{label}</div>
       <div style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: danger ? 'var(--over-text)' : 'var(--text)' }}>{value}</div>
       {sub ? <div style={{ fontSize: 11, color: 'var(--text-subtlest)' }}>{sub}</div> : null}
-    </div>
-  );
-}
-
-// Days each person is away (leave + holidays) per period — only returned by
-// the resolver for spaces the viewer can browse.
-function PeopleTable({ r, roles }) {
-  return (
-    <div style={{ marginLeft: LABEL_W, marginBottom: 8, overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'collapse', fontSize: 12, width: '100%' }}>
-        <thead>
-          <tr>
-            <th style={{ textAlign: 'left', padding: '4px 6px', color: 'var(--text-subtlest)', fontWeight: 600 }}>Days away</th>
-            {r.periods.map(p => <th key={p.id} style={{ textAlign: 'center', padding: '4px 6px', color: 'var(--text-subtlest)', fontWeight: 600 }}>{p.name}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {(r.people || []).map(m => (
-            <tr key={m.accountId} style={{ borderTop: '1px solid var(--border-subtle)' }}>
-              <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>{m.displayName} <span style={{ color: 'var(--text-subtlest)' }}>· {roleName(roles, m.role)}</span></td>
-              {r.periods.map(p => {
-                const s = p.people?.[m.accountId];
-                return <td key={p.id} style={{ textAlign: 'center', padding: '4px 6px', fontVariantNumeric: 'tabular-nums', color: s?.lost ? 'var(--filling-text)' : 'var(--text-subtlest)', fontWeight: s?.lost ? 700 : 400 }}>{s ? (s.lost ? n1(s.lost) : '–') : ''}</td>;
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

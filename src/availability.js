@@ -263,6 +263,22 @@ function computeTeamPeriod(input) {
     }
   }
 
+  // Team availability for each working day (allocation-weighted), for the
+  // dashboard's day grid. Sums to totals.A / totals.M over the period.
+  const daily = {};
+  for (const d of bizDays) {
+    let dm = 0, da = 0;
+    for (const r of rows) {
+      const s = r.states[d].s;
+      if (s === 'we' || s === 'nwd' || s === 'out') continue;
+      dm += r.alloc;
+      if (s === 'ph' || s === 'off' || s === 'away-cover') continue;
+      da += s === 'half' ? r.alloc / 2 : r.alloc;
+    }
+    da += (externalByDate.get(d) || []).length;
+    daily[d] = { A: Math.round(da * 100) / 100, M: Math.round(dm * 100) / 100 };
+  }
+
   const fteNow = members
     .filter(m => (!m.to || m.to >= start) && (!m.from || m.from <= end))
     .reduce((s, m) => s + (clampAllocation(m.allocationPct) / 100) * ((persons[m.accountId]?.workDays || DEFAULT_WORK_DAYS).length / 5), 0);
@@ -321,7 +337,7 @@ function computeTeamPeriod(input) {
   }
 
   return {
-    dates, bizDays, rows,
+    dates, bizDays, rows, daily,
     totals: { M, A, H, L, factor: M > 0 ? Math.min(1, A / M) : 0 },
     fteNow, baselineFte: Number(baselineFte) > 0 ? Number(baselineFte) : null, suggestedSp,
     byRole, coverage, gaps,
