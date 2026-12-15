@@ -222,8 +222,10 @@ function computeTeamPeriod(input) {
     const person = persons[m.accountId] || {};
     const leave = leaveMap(person.leave);
     const outgoing = new Map();
+    // Only cover this person was lent out for FROM this team takes days away
+    // from it (a same-team cover elsewhere must not affect their other teams).
     for (const c of person.covers || []) {
-      if (c.status !== 'confirmed' || c.projectKey === projectKey) continue;
+      if (c.status !== 'confirmed' || !c.fromProjectKey || c.fromProjectKey !== projectKey || c.projectKey === projectKey) continue;
       for (const d of coverDates(c)) outgoing.set(d, c);
     }
     const sameTeamCover = new Map();

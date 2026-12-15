@@ -298,3 +298,29 @@ test('dashboard rollup: totals-only sends no names; no access means no data', as
   assert.match(denied.results[0].error, /access/);
   assert.equal(denied.results[0].periods, undefined);
 });
+
+test('an admin cannot approve their own cross-team request by adding the person to their roster', async () => {
+  reset();
+  await seedTeam();
+  perms.ZEN = { browse: true, admin: true };
+  await call('saveTeamMember', { projectKey: 'ZEN', accountId: 'acc-zqa-003', role: 'qa', region: 'US' });
+  perms.ZEN = { browse: true, admin: false };
+  const saved = await call('saveCover', { projectKey: 'APO', role: 'qa', start: '2027-03-22', coverAccountId: 'acc-zqa-003', fromProjectKey: 'ZEN' });
+  // APO admin adds Kai to APO, then tries to accept as "APO".
+  await call('saveTeamMember', { projectKey: 'APO', accountId: 'acc-zqa-003', role: 'dev', region: 'US' });
+  const r = await call('respondCover', { projectKey: 'APO', coveredProjectKey: 'APO', accountId: 'acc-zqa-003', coverId: saved.cover.id, accept: true });
+  assert.match(r.error, /borrowed from/);
+  assert.equal(store.get('avail-cover:APO').find(c => c.id === saved.cover.id).status, 'proposed');
+});
+
+test('a same-team cover on one space does not remove the day from the person\'s other team', async () => {
+  reset();
+  await seedTeam();
+  perms.ZEN = { browse: true, admin: true };
+  await call('saveTeamMember', { projectKey: 'ZEN', accountId: 'acc-dev-002', role: 'dev', region: 'AU-NSW' });
+  await call('saveCover', { projectKey: 'APO', role: 'qa', start: '2027-03-23', coverAccountId: 'acc-dev-002' });
+  const zen = await call('getTeamAvailability', { projectKey: 'ZEN', start: '2027-03-23', end: '2027-03-23' });
+  assert.equal(zen.rows[0].states['2027-03-23'].s, 'av');
+  const apo = await call('getTeamAvailability', { projectKey: 'APO', start: '2027-03-23', end: '2027-03-23' });
+  assert.equal(apo.rows.find(r => r.accountId === 'acc-dev-002').states['2027-03-23'].s, 'cov');
+});

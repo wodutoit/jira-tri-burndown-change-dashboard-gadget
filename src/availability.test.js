@@ -191,10 +191,23 @@ test('covering another team takes the day away from the home team', () => {
   const r = A.computeTeamPeriod({
     projectKey: 'ZEN', start: '2027-03-22', end: '2027-03-22', holidays,
     members: [{ accountId: 'k', role: 'qa', allocationPct: 100 }],
-    persons: { k: { region: 'US', covers: [{ projectKey: 'APO', role: 'qa', start: '2027-03-22', end: '2027-03-22', status: 'confirmed' }] } },
+    persons: { k: { region: 'US', covers: [{ projectKey: 'APO', fromProjectKey: 'ZEN', role: 'qa', start: '2027-03-22', end: '2027-03-22', status: 'confirmed' }] } },
   });
   assert.equal(r.rows[0].states['2027-03-22'].s, 'away-cover');
   assert.equal(r.totals.A, 0);
+});
+
+test('cover borrowed from another team, or same-team cover elsewhere, leaves this team alone', () => {
+  const holidays = A.buildHolidayIndex(HOL);
+  const run = covers => A.computeTeamPeriod({
+    projectKey: 'ZEN', start: '2027-03-22', end: '2027-03-22', holidays,
+    members: [{ accountId: 'k', role: 'qa', allocationPct: 100 }],
+    persons: { k: { region: 'US', covers } },
+  }).rows[0].states['2027-03-22'].s;
+  // Same-team cover on APO (fromProjectKey null) must not take the day from ZEN.
+  assert.equal(run([{ projectKey: 'APO', fromProjectKey: null, role: 'qa', start: '2027-03-22', end: '2027-03-22', status: 'confirmed' }]), 'av');
+  // Borrowed from a third team (ATL), not ZEN: ZEN keeps the day.
+  assert.equal(run([{ projectKey: 'APO', fromProjectKey: 'ATL', role: 'qa', start: '2027-03-22', end: '2027-03-22', status: 'confirmed' }]), 'av');
 });
 
 test('membership dates bound who counts', () => {

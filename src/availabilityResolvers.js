@@ -602,7 +602,7 @@ function register(resolver, deps) {
     await kvs.set(K.cover(projectKey), [...keep, cover]);
     for (const old of removed) await removeCoverMirror(old.coverAccountId, old.id);
     const person = (await loadPerson(coverAccountId)) || emptyPerson(coverAccountId);
-    person.covers = [...(person.covers || []), { id: cover.id, projectKey, role: cover.role, start, end, status: cover.status }];
+    person.covers = [...(person.covers || []), { id: cover.id, projectKey, fromProjectKey, role: cover.role, start, end, status: cover.status }];
     await savePerson(person);
     return { ok: true, cover };
   });
@@ -636,7 +636,7 @@ function register(resolver, deps) {
     const out = [];
     for (const m of team.members) {
       for (const c of persons[m.accountId].covers || []) {
-        if (c.projectKey === projectKey) continue;
+        if (c.projectKey === projectKey || c.fromProjectKey !== projectKey) continue;
         out.push({ ...c, accountId: m.accountId });
       }
     }
@@ -658,6 +658,11 @@ function register(resolver, deps) {
     const covers = await loadCovers(coveredKey);
     const target = covers.find(c => c.id === p.coverId && c.coverAccountId === accountId);
     if (!target) throw new InputError('That cover request no longer exists.');
+    // Only the team the person is borrowed FROM can answer — otherwise an admin
+    // could add the person to their own roster and approve their own request.
+    if (!target.fromProjectKey || target.fromProjectKey !== projectKey) {
+      throw new AccessError("Only the person, or a project admin of the team they'd be borrowed from, can answer this request.");
+    }
     if (p.accept) {
       target.status = 'confirmed';
       target.updatedAt = nowISO();
