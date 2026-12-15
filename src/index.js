@@ -3,6 +3,7 @@ const { route, asUser } = require('@forge/api');
 const { kvs } = require('@forge/kvs');
 const crypto = require('crypto');
 const { validateSnapshot, parseParentRef, baseTitle, timestampedTitle, isLogTitle, renderStorage } = require('./confluenceExport');
+const { computeReturnsData, isReturnIssue } = require('./returns');
 const { rollupForVersion, validateAllocation, aggregateActuals, buildCommittedSplit, aggregateCommittedSplits, summarizeNoEstimate, countNoEstimate, mergeSpaceDistributions, resolveEffectiveAllocation } = require('./portfolio');
 
 const resolver = new Resolver();
@@ -254,6 +255,31 @@ resolver.define('getProjectStatuses', async ({ payload }) => {
   }
 });
 
+// ── Edit-mode: subtask issue types for a project ─────────────────────────────
+// Feeds the optional "Return issue type" picker on TRI Rework / TRI Kanban
+// Rework. Returns only subtask types (a Return is a subtask) as plain names —
+// the compute side matches on name, same as it does for 'Epic'.
+
+resolver.define('getProjectSubtaskTypes', async ({ payload }) => {
+  const { projectKey } = payload ?? {};
+  if (!projectKey) return { types: [], error: 'No project key.' };
+  try {
+    const res = await asUser().requestJira(
+      route`/rest/api/3/project/${projectKey}?expand=issueTypes`,
+      { headers: { Accept: 'application/json' } }
+    );
+    if (!res.ok) return { types: [], error: `Jira ${res.status}` };
+    const body = await res.json();
+    const types = (body.issueTypes || [])
+      .filter(t => t.subtask)
+      .map(t => ({ id: t.id, name: t.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { types };
+  } catch (e) {
+    return { types: [], error: e.message };
+  }
+});
+
 // ── Edit-mode: sprints for a project ─────────────────────────────────────────
 
 resolver.define('getSprintsForProject', async ({ payload }) => {
@@ -445,7 +471,7 @@ resolver.define('getSpaceName', async ({ payload }) => {
 // and future widgets on the same dashboard.
 
 async function fetchSprintIssues(projectKey, sprintId, spFieldId) {
-  const fields = ['summary', 'status', 'issuetype', 'created', spFieldId];
+  const fields = ['summary', 'status', 'issuetype', 'parent', 'created', spFieldId];
   const allIssues = [];
   let nextPageToken;
 
@@ -477,6 +503,21 @@ async function fetchSprintIssues(projectKey, sprintId, spFieldId) {
     if (!issues.length || !nextPageToken) break;
   }
   return allIssues;
+}
+
+// Issue-type name plus the parent's key/summary, shared by the Scrum and Kanban
+// extractors. Needed to group "Return" subtasks under the ticket they were
+// raised against (TRI Rework / TRI Kanban Rework). `parent` is null for
+// top-level issues. Which type counts as a Return is NOT decided here — that's
+// a per-gadget setting applied at compute time, so the cached raw data stays
+// independent of any one gadget's config.
+function issueTypeAndParent(issue) {
+  const parent = issue.fields?.parent;
+  return {
+    issueType: issue.fields?.issuetype?.name ?? null,
+    parentKey: parent?.key ?? null,
+    parentSummary: parent?.fields?.summary ?? '',
+  };
 }
 
 // Trim raw Jira issues+changelog down to just what every widget's math needs:
@@ -524,6 +565,7 @@ async function extractRawSprintData(sprintId, issues, spFieldId) {
       sp,
       hasEstimate,
       isSubtask,
+      ...issueTypeAndParent(issue),
       summary: issue.fields?.summary ?? '',
       created: issue.fields?.created ?? null,
       currentStatus: issue.fields?.status?.name ?? null,
@@ -535,7 +577,7 @@ async function extractRawSprintData(sprintId, issues, spFieldId) {
 }
 
 async function getSprintRawData({ projectKey, sprint, spFieldId, forceRefresh }) {
-  const cacheKey = `raw-v4:${sprint.id}:${spFieldId}`; // v4: Epics excluded + per-issue hasEstimate/isSubtask
+  const cacheKey = `raw-v5:${sprint.id}:${spFieldId}`; // v5: + issueType/parentKey/parentSummary (Return subtasks). v4: Epics excluded + per-issue hasEstimate/isSubtask
 
   if (!forceRefresh) {
     try {
@@ -930,7 +972,11 @@ resolver.define('getScopeChangeData', async ({ payload }) => {
 // 'done' or 'excluded' (e.g. Testing kicked back to In Progress) — a test
 // failure sending work back, not a cancellation.
 
-function computeReworkData(sprint, issueData, statusMapping) {
+// `returnType` (optional): the issue-type name of "Return" subtasks. When set,
+// Returns are excluded from the classic test→dev rework events (their own
+// bounces are reported under `returns` instead, so nothing is counted twice)
+// and summarised per parent ticket. Blank = unchanged behaviour.
+function computeReworkData(sprint, issueData, statusMapping, returnType) {
   const startDate = sprint.startDate?.slice(0, 10);
   const endDate   = actualSprintEnd(sprint)?.slice(0, 10);
   if (!startDate || !endDate) return null;
@@ -945,6 +991,7 @@ function computeReworkData(sprint, issueData, statusMapping) {
 
   const events = [];
   for (const [key, issue] of Object.entries(issueData)) {
+    if (isReturnIssue(issue, returnType)) continue; // reported via computeReturnsData
     const sp = issue.sp || 0;
     for (const t of issue.transitions) {
       const fromPhase = statusMapping[t.from];
@@ -962,9 +1009,27 @@ function computeReworkData(sprint, issueData, statusMapping) {
   const labels = bizDays.map(dayLabel);
   const reworkCount = bizDays.map(day => reworkCountByDay[day] || 0);
 
+  // Returns belong to the sprint/iteration via their parent (the issue set is
+  // already scoped that way), so the totals/table cover every fetched Return
+  // regardless of dates. Only the per-day series is windowed, since a bar
+  // needs a day on the chart.
+  const returns = computeReturnsData(issueData, statusMapping, returnType);
+  const returnMoveCountByDay = {};
+  for (const g of returns.byParent) {
+    for (const r of g.returns) {
+      for (const m of r.moves) {
+        const day = snapToBizDay(m.ts);
+        if (day >= startDate && day <= endDate) returnMoveCountByDay[day] = (returnMoveCountByDay[day] || 0) + 1;
+      }
+    }
+  }
+  const returnMoveCount = bizDays.map(day => returnMoveCountByDay[day] || 0);
+
   return {
     labels,
     reworkCount,
+    returnMoveCount,
+    returns,
     events,
     sprintName:  sprint.name,
     sprintState: sprint.state,
@@ -974,7 +1039,7 @@ function computeReworkData(sprint, issueData, statusMapping) {
 }
 
 resolver.define('getReworkData', async ({ payload }) => {
-  const { sprintMode, sprintId, spFieldId, statusMapping, projectKey, forceRefresh } = payload ?? {};
+  const { sprintMode, sprintId, spFieldId, statusMapping, projectKey, forceRefresh, returnIssueType } = payload ?? {};
   if (!spFieldId || !statusMapping || !projectKey || (sprintMode !== 'active' && !sprintId)) {
     return { error: 'Missing required config.' };
   }
@@ -990,7 +1055,7 @@ resolver.define('getReworkData', async ({ payload }) => {
     return { error: e.message };
   }
 
-  const data = computeReworkData(sprint, issueData, statusMapping);
+  const data = computeReworkData(sprint, issueData, statusMapping, returnIssueType);
   if (!data) return { error: 'Could not compute rework events — check sprint dates.' };
   data.spaceName = await getSpaceName(projectKey);
 
@@ -2899,7 +2964,7 @@ resolver.define('setKanbanIterationStatus', async ({ payload }) => {
 // (Kanban issues have no Sprint field). Fetches `labels` too, for the
 // optional per-iteration label filter (applies to both Committed and Velocity).
 async function fetchIterationIssues(jql, spFieldId) {
-  const fields = ['summary', 'status', 'issuetype', 'created', 'labels', spFieldId];
+  const fields = ['summary', 'status', 'issuetype', 'parent', 'created', 'labels', spFieldId];
   const allIssues = [];
   let nextPageToken;
 
@@ -2945,6 +3010,7 @@ async function extractIterationIssueData(issues, spFieldId) {
     transitions.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
     issueData[issue.key] = {
       sp: spByKey.get(issue.key),
+      ...issueTypeAndParent(issue),
       summary: issue.fields?.summary ?? '',
       created: issue.fields?.created ?? null,
       currentStatus: issue.fields?.status?.name ?? null,
@@ -3288,7 +3354,8 @@ function isActiveDuringWindow(issue, statusMapping, windowStartMs, windowEndMs) 
 // with CHANGED TO since here it's a single from-anywhere transition rather
 // than "was in one of these statuses at some point."
 async function getIterationActiveRawData(projectKey, iterationId, spFieldId, startDate, endDate, statusMapping, forceRefresh) {
-  const cacheKey = `raw-kanban-active:${projectKey}:${iterationId}:${spFieldId}`;
+  // v2: + issueType/parentKey/parentSummary on each issue (Return subtasks).
+  const cacheKey = `raw-kanban-active-v2:${projectKey}:${iterationId}:${spFieldId}`;
   if (!forceRefresh) {
     try {
       const cached = await kvs.get(cacheKey);
@@ -3344,7 +3411,7 @@ function filterActiveDuringWindow(issueData, statusMapping, startDate, endDate) 
 }
 
 resolver.define('getKanbanReworkData', async ({ payload }) => {
-  const { projectKey, iterationMode, iterationId, spFieldId, statusMapping, forceRefresh } = payload ?? {};
+  const { projectKey, iterationMode, iterationId, spFieldId, statusMapping, forceRefresh, returnIssueType } = payload ?? {};
   if (!projectKey || !spFieldId || !statusMapping || (iterationMode !== 'active' && !iterationId)) {
     return { error: 'Missing required config.' };
   }
@@ -3361,9 +3428,24 @@ resolver.define('getKanbanReworkData', async ({ payload }) => {
   } catch (e) {
     return { error: e.message };
   }
-  issueData = filterActiveDuringWindow(issueData, statusMapping, iteration.startDate, iteration.endDate);
+  // Kanban has no sprint membership, so "in the iteration" means "active
+  // during its dates". A Return belongs to the iteration via its PARENT (same
+  // rule as Scrum): it's included when its parent is in the active set, or —
+  // when the parent wasn't fetched at all — when the Return itself was active.
+  // Returns that were fetched but aren't active themselves are only pulled in
+  // through an active parent; a Return that wasn't fetched in the first place
+  // (not touched, not in flight, not finished in the window) is still missed.
+  const rawIssueData = issueData;
+  issueData = filterActiveDuringWindow(rawIssueData, statusMapping, iteration.startDate, iteration.endDate);
+  if (returnIssueType) {
+    for (const [key, issue] of Object.entries(rawIssueData)) {
+      if (!issueData[key] && isReturnIssue(issue, returnIssueType) && issue.parentKey && issueData[issue.parentKey]) {
+        issueData[key] = issue;
+      }
+    }
+  }
 
-  const data = computeReworkData(iterationAsSprintShim(iteration), issueData, statusMapping);
+  const data = computeReworkData(iterationAsSprintShim(iteration), issueData, statusMapping, returnIssueType);
   if (!data) return { error: 'Could not compute rework events — check iteration dates.' };
   data.spaceName = await getSpaceName(projectKey);
 

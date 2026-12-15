@@ -6,8 +6,10 @@ import {
 } from 'recharts';
 import { useDisplayMode, bothLayoutStyle } from './useDisplayMode';
 import IssueLink from './IssueLink';
+import ReturnsSection from './ReturnsSection';
 
 const RED = '#E36B5A';
+const PURPLE = '#8777D9';
 const RED_HDR = '#C00000';
 const RED_ZEBRA = '#FCE4D633';
 
@@ -23,13 +25,20 @@ function CustomTooltip({ active, payload, label }) {
   return (
     <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4, padding: '6px 10px', fontSize: 12 }}>
       <div style={{ fontWeight: 700, color: 'var(--text)' }}>{label}</div>
-      <div style={{ color: RED }}>{payload[0].value} rework event{payload[0].value === 1 ? '' : 's'}</div>
+      {payload.map(p => (
+        <div key={p.dataKey} style={{ color: p.dataKey === 'returns' ? PURPLE : RED }}>
+          {p.value} {p.dataKey === 'returns' ? 'return move' : 'rework event'}{p.value === 1 ? '' : 's'}
+        </div>
+      ))}
     </div>
   );
 }
 
 function ReworkChart({ data }) {
-  const chartData = data.labels.map((label, i) => ({ label, count: data.reworkCount[i] }));
+  const showReturns = !!data.returns?.enabled;
+  const chartData = data.labels.map((label, i) => ({
+    label, count: data.reworkCount[i], returns: data.returnMoveCount?.[i] ?? 0,
+  }));
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: -10 }}>
@@ -38,6 +47,7 @@ function ReworkChart({ data }) {
         <YAxis tick={{ fontSize: 10, fill: 'var(--text-subtlest)' }} allowDecimals={false} />
         <Tooltip content={<CustomTooltip />} />
         <Bar dataKey="count" fill={RED} />
+        {showReturns && <Bar dataKey="returns" fill={PURPLE} />}
       </BarChart>
     </ResponsiveContainer>
   );
@@ -98,6 +108,7 @@ export default function TriKanbanReworkGadgetView() {
       iterationId:   cfg.iterationId,
       spFieldId:     cfg.spFieldId,
       statusMapping: cfg.statusMapping,
+      returnIssueType: cfg.returnIssueType || '',
       forceRefresh,
     });
     if (result.error) throw new Error(result.error);
@@ -196,6 +207,8 @@ export default function TriKanbanReworkGadgetView() {
       ) : (
         viewMode === 'table' ? <EventsTable events={data.events} /> : <ReworkChart data={data} />
       )}
+
+      <ReturnsSection returns={data.returns} />
     </div>
   );
 }
