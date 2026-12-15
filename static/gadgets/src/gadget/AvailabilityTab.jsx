@@ -90,7 +90,7 @@ export default function AvailabilityTab({ projectKey, boardType, baseCapacitySp,
 
       {view === 'release' && (releaseMappingEnabled ? (
         <AvailabilityReleaseView projectKey={projectKey} meta={meta} periods={periods} releaseOptions={releaseOptions} baseSp={baseCapacitySp}
-          defaultReleaseId={period?.releaseId} refreshKey={refreshKey} periodWord={periodWord} />
+          defaultReleaseId={period?.releaseId} refreshKey={refreshKey} periodWord={periodWord} onChanged={onChanged} />
       ) : <div style={S.notice}>The release view needs Release Mapping, which you can turn on in this space's Capacity Planning settings.</div>)}
 
       {view === 'people' && (
