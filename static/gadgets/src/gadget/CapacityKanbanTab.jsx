@@ -7,6 +7,7 @@ import KanbanIterationDialog from './KanbanIterationDialog';
 import { localTodayISO } from './gadgetUtils';
 import SaveToConfluenceButton from './SaveToConfluenceButton';
 import { buildCapacitySnapshot } from './capacitySnapshot';
+import { useAvailabilitySummary, AvailabilityCell } from './AvailabilityColumn';
 
 const STATUS_OPTIONS = [
   { value: 'future', label: 'Future' },
@@ -79,6 +80,10 @@ export default function CapacityKanbanTab({
     const limited = completedLimit === 'all' ? completed : completed.slice(0, completedLimit);
     return [...notCompleted, ...limited];
   })();
+
+  // Team Availability: per-iteration availability, gaps and suggested capacity.
+  const [availRefresh, setAvailRefresh] = useState(0);
+  const avail = useAvailabilitySummary({ projectKey, rows: visibleRows, baseSp: baseCapacitySp, refreshKey: availRefresh });
 
   const openAdd = () => {
     setDialogError(null);
@@ -174,6 +179,7 @@ export default function CapacityKanbanTab({
           <tr>
             <th style={S.th}>Iteration</th>
             <th style={S.th}>Capacity</th>
+            {avail.enabled && <th style={S.th}>Availability</th>}
             <th style={S.th}>Committed</th>
             <th style={S.th}>Velocity</th>
             <th style={S.th}>Status</th>
@@ -183,7 +189,7 @@ export default function CapacityKanbanTab({
         </thead>
         <tbody>
           {visibleRows.length === 0 ? (
-            <tr><td style={S.td} colSpan={releaseMappingEnabled ? 7 : 6}>No iterations yet — click "+ Add Iteration" to create one.</td></tr>
+            <tr><td style={S.td} colSpan={(releaseMappingEnabled ? 7 : 6) + (avail.enabled ? 1 : 0)}>No iterations yet — click "+ Add Iteration" to create one.</td></tr>
           ) : visibleRows.map(it => (
             <CapacityTableRow
               key={it.id}
@@ -198,7 +204,14 @@ export default function CapacityKanbanTab({
               velocityEditable={it.status === 'completed'}
               committedLoading={committedLoadingIds.has(it.id)}
               velocityLoading={velocityLoadingIds.has(it.id)}
-              onCapacityChange={v => handleCapacityChange(it.id, v)}
+              onCapacityChange={async v => { await handleCapacityChange(it.id, v); setAvailRefresh(k => k + 1); }}
+              availabilitySlot={avail.enabled ? (
+                <AvailabilityCell
+                  summary={avail.results[String(it.id)]}
+                  capacity={it.capacitySp ?? baseCapacitySp}
+                  onUse={async v => { await handleCapacityChange(it.id, v); setAvailRefresh(k => k + 1); }}
+                />
+              ) : undefined}
               onCommittedChange={v => handleCommittedChange(it.id, v)}
               onGetCommitted={() => handleGetCommitted(it.id)}
               onVelocityChange={v => handleVelocityChange(it.id, v)}

@@ -325,7 +325,7 @@ export default function TriVelocityGadgetView() {
     if (!hasConfig || !source.ready || !source.spaces?.length) return;
     setFetching(true);
     setError(null);
-    invoke('getVelocityData', { spaces: source.spaces })
+    invoke('getVelocityData', { spaces: source.spaces, utcOffsetMinutes: -new Date().getTimezoneOffset() })
       .then(res => {
         if (res.error) setError(res.error);
         setSpacesData(res.spaces ?? []);

@@ -9,13 +9,14 @@ import { usePortfolio } from './usePortfolio';
 import { buildPortfolioRows } from './portfolioModel';
 import SaveToConfluenceButton from './SaveToConfluenceButton';
 import { buildCapacitySnapshot } from './capacitySnapshot';
+import { useAvailabilitySummary, AvailabilityCell } from './AvailabilityColumn';
 
 const CLOSED_LIMIT_OPTIONS = [3, 5, 10, 15, 'all'];
 
 export default function CapacityScrumTab({
   projectKey, boardId, spFieldId, graceWindowHours, baseCapacitySp,
   releaseMappingEnabled, releaseThresholdPct, releaseOptions,
-  portfolioEnabled = false, portfolioThresholds = null, confluenceEnabled = false,
+  portfolioEnabled = false, portfolioThresholds = null, confluenceEnabled = false, capacitySource = 'manual',
 }) {
   const [closedLimit, setClosedLimit] = useState(10);
 
@@ -37,7 +38,17 @@ export default function CapacityScrumTab({
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState(null);
 
-  const visibleRows = rows.filter(s => s.state !== 'closed' || !hideClosed);
+  // Team Availability: per-sprint availability, gaps and suggested capacity.
+  // With capacity source = availability, sprints with no override use the
+  // suggestion instead of Base Capacity (the same rule the server applies for
+  // TRI Velocity, Release Capacity and Portfolio).
+  const [availRefresh, setAvailRefresh] = useState(0);
+  const avail = useAvailabilitySummary({ projectKey, rows: rows.filter(s => s.state !== 'closed' || !hideClosed), baseSp: baseCapacitySp, refreshKey: availRefresh });
+  const useSuggestion = capacitySource === 'availability' && avail.enabled;
+  const fallbackFor = s => (useSuggestion && avail.results[String(s.id)]?.suggestedSp != null ? avail.results[String(s.id)].suggestedSp : baseCapacitySp);
+  const effRows = rows.map(s => (s.capacitySp == null && useSuggestion && avail.results[String(s.id)]?.suggestedSp != null
+    ? { ...s, capacitySp: avail.results[String(s.id)].suggestedSp } : s));
+  const visibleRows = effRows.filter(s => s.state !== 'closed' || !hideClosed);
 
   // Portfolio Planning (opt-in per space; needs Release Mapping): actuals are
   // only fetched for releases that have a visible sprint, matching which
@@ -83,7 +94,7 @@ export default function CapacityScrumTab({
     refreshWaiters.current.splice(0).forEach(resolve => resolve());
   }, [statusRefreshing]);
   const onCommittedChange = refreshing(handleCommittedChange);
-  const onCapacityChange = refreshing(handleCapacityChange);
+  const onCapacityChange = refreshing(async (...args) => { const r = await handleCapacityChange(...args); setAvailRefresh(k => k + 1); return r; });
   const [portfolioReleaseId, setPortfolioReleaseId] = useState(null);
   const [portfolioSaving, setPortfolioSaving] = useState(false);
   const [portfolioError, setPortfolioError] = useState(null);
@@ -137,7 +148,7 @@ export default function CapacityScrumTab({
   // refresh (Save to Confluence) isn't read from a stale closure.
   const snapshotBuilder = useRef(null);
   snapshotBuilder.current = () => buildCapacitySnapshot({
-    periodType: 'sprint', hideClosed, visibleRows, allRows: rows, releaseOptions,
+    periodType: 'sprint', hideClosed, visibleRows, allRows: effRows, releaseOptions,
     baseCapacitySp, releaseMappingEnabled, thresholdPct: releaseThresholdPct,
     portfolio: portfolioOn ? {
       thresholds: portfolioThresholds,
@@ -198,7 +209,7 @@ export default function CapacityScrumTab({
       {releaseMappingEnabled && (
         <ReleasesSummaryTable
           rows={visibleRows}
-          allRows={rows}
+          allRows={effRows}
           releaseOptions={releaseOptions}
           baseCapacitySp={baseCapacitySp}
           thresholdPct={releaseThresholdPct}
@@ -223,6 +234,7 @@ export default function CapacityScrumTab({
           <tr>
             <th style={S.th}>Sprint</th>
             <th style={S.th}>Capacity</th>
+            {avail.enabled && <th style={S.th}>Availability</th>}
             <th style={S.th}>Committed</th>
             <th style={S.th}>Velocity</th>
             <th style={S.th}>Status</th>
@@ -232,14 +244,22 @@ export default function CapacityScrumTab({
         </thead>
         <tbody>
           {visibleRows.length === 0 ? (
-            <tr><td style={S.td} colSpan={releaseMappingEnabled ? 7 : 6}>No sprints to show.</td></tr>
+            <tr><td style={S.td} colSpan={(releaseMappingEnabled ? 7 : 6) + (avail.enabled ? 1 : 0)}>No sprints to show.</td></tr>
           ) : visibleRows.map(sprint => (
             <CapacityTableRow
               key={sprint.id}
               name={sprint.name}
               dateRangeText={sprint.startDate && sprint.endDate ? `${fmtDate(sprint.startDate)} – ${fmtDate(sprint.endDate)}` : ''}
               baseCapacitySp={baseCapacitySp}
-              capacitySp={sprint.capacitySp}
+              capacityFallback={fallbackFor(sprint)}
+              capacitySp={rows.find(r => r.id === sprint.id)?.capacitySp ?? null}
+              availabilitySlot={avail.enabled ? (
+                <AvailabilityCell
+                  summary={avail.results[String(sprint.id)]}
+                  capacity={sprint.capacitySp ?? baseCapacitySp}
+                  onUse={v => onCapacityChange(sprint.id, v)}
+                />
+              ) : undefined}
               committedSp={sprint.committedSp}
               velocitySp={sprint.velocitySp}
               committedManual={!!sprint.committedManual}

@@ -288,8 +288,8 @@ export default function TriReleaseCapacityGadgetView() {
     setError(null);
     const todayISO = localTodayISO();
     const call = mode === 'byRelease'
-      ? invoke('getReleaseRoadmapRollup', { projectKey: config.projectKey, releaseName: releaseName || null, releaseCount, todayISO })
-      : invoke('getReleaseCapacityRollup', { spaces: config.spaces, releaseName: effectiveReleaseName || null, todayISO, previousReleaseCount: config.previousReleaseCount ?? 3 });
+      ? invoke('getReleaseRoadmapRollup', { projectKey: config.projectKey, releaseName: releaseName || null, releaseCount, todayISO, utcOffsetMinutes: -new Date().getTimezoneOffset() })
+      : invoke('getReleaseCapacityRollup', { spaces: config.spaces, releaseName: effectiveReleaseName || null, todayISO, previousReleaseCount: config.previousReleaseCount ?? 3, utcOffsetMinutes: -new Date().getTimezoneOffset() });
 
     call.then(res => {
       if (ignore) return;

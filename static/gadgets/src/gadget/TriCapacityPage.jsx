@@ -3,6 +3,7 @@ import { invoke, view } from '@forge/bridge';
 import { editStyles as S } from './sprintConfigShared';
 import CapacityScrumTab from './CapacityScrumTab';
 import CapacityKanbanTab from './CapacityKanbanTab';
+import AvailabilityTab from './AvailabilityTab';
 
 // jira:projectPage — the actual "Capacity" tab, gated by manifest.yml's
 // displayConditions.entityPropertyEqualTo so Jira only shows this tab for
@@ -17,6 +18,7 @@ export default function TriCapacityPage() {
   const [releaseOptions, setReleaseOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [tab, setTab] = useState('periods');
 
   useEffect(() => {
     view.theme.enable().catch(() => {});
@@ -62,6 +64,27 @@ export default function TriCapacityPage() {
       )}
 
       {!error && project && settings && (
+        <div role="tablist" aria-label="Capacity views" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--border)' }}>
+          {[['periods', boardType === 'kanban' ? 'Iterations' : 'Sprints'], ['availability', 'Team & availability']].map(([key, label]) => (
+            <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+              style={{ background: 'none', border: 'none', borderBottom: `2px solid ${tab === key ? 'var(--brand)' : 'transparent'}`, marginBottom: -1, padding: '6px 12px', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', color: tab === key ? 'var(--brand)' : 'var(--text-subtle)' }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!error && project && settings && tab === 'availability' && (
+        <AvailabilityTab
+          projectKey={project.key}
+          boardType={boardType}
+          baseCapacitySp={settings.baseCapacitySp}
+          releaseMappingEnabled={settings.releaseMappingEnabled}
+          releaseOptions={releaseOptions}
+        />
+      )}
+
+      {!error && project && settings && tab === 'periods' && (
         boardType === 'kanban' ? (
           <CapacityKanbanTab
             projectKey={project.key}
@@ -85,6 +108,7 @@ export default function TriCapacityPage() {
             releaseThresholdPct={settings.releaseThresholdPct}
             releaseOptions={releaseOptions}
             confluenceEnabled={confluenceReady}
+            capacitySource={settings.availabilityCapacitySource || 'manual'}
             portfolioEnabled={!!settings.portfolioPlanningEnabled && !!settings.portfolioFieldId}
             portfolioThresholds={{
               warnPct: settings.portfolioWarnPct,

@@ -15,6 +15,8 @@
      the last two (purple, teal) are new. */
   --team-1:var(--brand);--team-2:var(--ok);--team-3:var(--filling);--team-4:var(--over);--team-5:#8270DB;--team-6:#1D9AAA;
   --shadow-sm:0 1px 1px rgba(9,30,66,.10),0 0 1px rgba(9,30,66,.13);
+  /* Team Availability: someone covering another role / another team. */
+  --cov-bg:#DFD8FD;--cov-text:#5E4DB2;
 }
 
 /* Dark theme — synced to Jira's own theme via view.theme.enable() (see the
@@ -32,6 +34,7 @@ html[data-color-mode="dark"]{
   --lz-n-bg:#3B4350;--lz-n-text:#C7D1DB;
   --team-5:#9F8FEF;--team-6:#60C6D2;
   --shadow-sm:0 1px 1px rgba(0,0,0,.4),0 0 1px rgba(0,0,0,.3);
+  --cov-bg:#352C63;--cov-text:#C9BFFF;
 }
 
 /* Native form controls (incl. the <select> popup list) follow the active theme —
@@ -50,3 +53,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 .field-group{margin-bottom:18px}
 .field-label{display:block;font-size:12px;font-weight:600;color:var(--text-subtle);margin-bottom:6px}
 .field-hint{font-size:12px;color:var(--text-subtlest);margin-top:5px;line-height:1.4}
+
+/* Team Availability: grid + summary panel stack on narrow screens. */
+@media (max-width: 900px){
+  .avail-grid{grid-template-columns:minmax(0,1fr) !important}
+  .avail-two{grid-template-columns:minmax(0,1fr) !important}
+}

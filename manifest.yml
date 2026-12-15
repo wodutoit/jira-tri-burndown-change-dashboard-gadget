@@ -158,6 +158,21 @@ modules:
       edit:
         resource: main
 
+    - key: sprint-tri-team-availability-gadget
+      title: TRI Team Availability
+      description: Team availability for one release across spaces — each
+        space's sprints or iterations on a shared timeline, shaded by the
+        share of person-days available after leave and regional public
+        holidays, with coverage-gap days per role (for example days with no
+        QA). Reads each space's Team & availability data from the Capacity
+        page. Only spaces with Release Mapping enabled can be added.
+      thumbnail: https://raw.githubusercontent.com/wodutoit/jira-tri-burndown-change-dashboard-gadget/icons-v4/static/gadgets/public/icons/tri-velocity.svg
+      resource: main
+      resolver:
+        function: resolver
+      edit:
+        resource: main
+
   jira:projectSettingsPage:
     - key: tri-space-capacity-settings-page
       title: Capacity Planning
@@ -178,9 +193,19 @@ modules:
           objectName: enabled
           value: "true"
 
+  scheduledTrigger:
+    # Team Availability: weekly leave retention + Atlassian personal data
+    # reporting (erases data for closed accounts). Weekly matches Atlassian's
+    # default reporting cycle.
+    - key: availability-personal-data-report
+      function: personal-data-report
+      interval: week
+
   function:
     - key: resolver
       handler: index.handler
+    - key: personal-data-report
+      handler: index.personalDataReport
 
 resources:
   - key: main
@@ -199,6 +224,11 @@ permissions:
     - read:project.property:jira
     - write:project.property:jira
     - write:sprint:jira-software
+    # Team Availability: user picker, display names and permission checks
+    # (account IDs are stored, names are looked up at read time) ...
+    - read:jira-user
+    # ... and the weekly personal data report for stored account IDs.
+    - report:personal-data
     # Save Capacity to Confluence (cross-product: requires the app on Confluence too)
     - read:space:confluence
     - read:page:confluence
