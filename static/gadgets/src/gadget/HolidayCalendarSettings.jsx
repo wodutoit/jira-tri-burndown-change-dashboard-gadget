@@ -22,6 +22,8 @@ export default function HolidayCalendarSettings() {
         if (y === null && /Year not covered/.test(res.error)) { setYear(2027); load(r, 2027); return; }
         setError(res.error); return;
       }
+      // First open in a year the bundled data doesn't cover (e.g. late 2026): start on the first bundled year.
+      if (y === null && res.dataYears && !res.dataYears.includes(yy)) { setYear(res.dataYears[0]); load(r, res.dataYears[0]); return; }
       setError(null);
       setData(res);
       if (y === null) setYear(yy);
@@ -52,7 +54,9 @@ export default function HolidayCalendarSettings() {
         <table style={S.table}>
           <thead><tr><th style={S.th}>Date</th><th style={S.th}>Holiday</th><th style={S.th}>Source</th><th style={S.th} /></tr></thead>
           <tbody>
-            {data.holidays.length === 0 && <tr><td style={S.td} colSpan={4}>No weekday holidays for this region and year.</td></tr>}
+            {data.holidays.length === 0 && <tr><td style={S.td} colSpan={4}>{(data.dataYears || data.years).includes(year)
+              ? 'No weekday holidays for this region and year.'
+              : 'The bundled holiday data doesn\'t cover this year yet. Add the holidays your region observes below.'}</td></tr>}
             {data.holidays.map(h => {
               const hidden = h.source === 'hidden';
               return (

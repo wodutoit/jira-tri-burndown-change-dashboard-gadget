@@ -47,7 +47,7 @@ Last compiled: 15 December 2026 (data version `holidays-2027.2`).
 | USA (federal) | opm.gov, *Federal holidays* | 2027–2029 | — |
 | South Africa | gov.za, *Public holidays*; Public Holidays Act 36 of 1994 (Sunday → Monday) | 2027 | 2028–29 from the Act |
 | Philippines | Proclamation No. 1427 (8 September 2026), regular holidays and special (non-working) days for 2027 | 2027 | 2028–29: regular holidays and special days fixed by law (RA 9492, RA 9256, RA 10966). Days proclaimed each year (Chinese New Year, All Souls' Day, Christmas Eve) are `e`. Eid'l Fitr and Eid'l Adha are `e` in every year, because they are proclaimed separately on the NCMF's advice. |
-| Fiji | fiji.gov.fj, *Public Holidays* | 2027 | 2028–29 follow the pattern of the 2027 list. Gazetted or lunar days (Ratu Sir Lala Sukuna Day, Prophet Mohammed's Birthday, Diwali, Saturday substitutes) are `e`. |
+| Fiji | fiji.gov.fj, *Public Holidays* (lists 2024–2027) | 2027 | 2028–29 follow the pattern of the 2024–2027 lists:<br>• Ratu Sir Lala Sukuna Day falls on the last Friday in May.<br>• Girmit Day (14 May) moves to make a long weekend.<br>• Prophet Mohammed's Birthday is observed on a Monday near the Islamic date: a Tuesday date moves to the previous Monday, Wednesday to Sunday to the next Monday.<br>• Fiji Day moves from a Sunday to the Monday.<br>All of these are `e` except Fiji Day. **Diwali 2028 (17 Oct) and 2029 (5 Nov)** are unconfirmed estimates from the Hindu lunar calendar until Fiji gazettes them. |
 
 New Zealand regional anniversary days are mapped as follows:
 - Auckland's day applies to Northland, Auckland, Waikato, Bay of Plenty and Gisborne.
@@ -57,9 +57,15 @@ New Zealand regional anniversary days are mapped as follows:
 
 Councils set the local observance, so admins should hide or add days where their office differs.
 
-Estimated Islamic and Chinese calendar dates were worked out with the JavaScript runtime's
-built-in Umm al-Qura and Chinese calendars (`Intl`). They are flagged `e` because each government
-sets the actual day.
+Estimated Islamic dates (Philippine Eid'l Fitr and Eid'l Adha, and the Islamic date behind
+Fiji's Prophet's Birthday) and Philippine Chinese New Year dates come from the JavaScript runtime's
+built-in Umm al-Qura and Chinese calendars (`Intl`). Fiji then moves its date to a Monday, as
+described above. All of them are flagged `e` because each government sets the actual day.
+
+NSW note: the official NSW table lists an additional Anzac Day holiday on Monday 26 April 2027
+(and on 27 April 2026). The page's FAQ says Anzac Day is "always recognised and observed on the
+25 April". The data follows the table. Confirm this against the Public Holidays Act 2010 during
+review.
 
 ## Updating the data
 
