@@ -273,3 +273,28 @@ test('capacity source fills only rows without an override', async () => {
   assert.equal(on[0].capacityFromAvailability, true);
   assert.equal(on[1].capacitySp, 33);
 });
+
+test('dashboard rollup: totals-only sends no names; no access means no data', async () => {
+  reset();
+  await seedTeam();
+  const defs2 = {};
+  R.register({ define: (name, fn) => { defs2[name] = fn; } }, {
+    getCapacitySettingsFor: async () => ({ baseCapacitySp: 40, releaseMappingEnabled: true }),
+    getSpaceName: async k => `Space ${k}`,
+    fetchProjectVersions: async () => [{ id: 'v1', name: 'R1', released: false, archived: false, releaseDate: '2027-04-30' }],
+    pickAutoVersion: v => v[0],
+    fetchReleaseMappedRows: async () => ({ boardType: 'scrum', rows: [{ id: 1, name: 'S14', releaseId: 'v1', startDate: '2027-03-21T23:00:00.000Z', endDate: '2027-04-02T07:00:00.000Z' }] }),
+  });
+  const run = payload => defs2.getTeamAvailabilityRollup({ payload, context: { accountId: 'acc-admin-000' } });
+  const withNames = await run({ spaces: [{ projectKey: 'APO' }], utcOffsetMinutes: 600 });
+  const space = withNames.results[0];
+  assert.equal(space.periods[0].start, '2027-03-22'); // Sydney-local date of the sprint start
+  assert.equal(space.people.length, 2);
+  const totalsOnly = await run({ spaces: [{ projectKey: 'APO' }], utcOffsetMinutes: 600, showNames: false });
+  assert.equal(totalsOnly.results[0].people, undefined);
+  assert.equal(totalsOnly.results[0].periods[0].people, undefined);
+  assert.equal(JSON.stringify(totalsOnly).includes('acc-qa-001'), false);
+  const denied = await run({ spaces: [{ projectKey: 'SEC' }] });
+  assert.match(denied.results[0].error, /access/);
+  assert.equal(denied.results[0].periods, undefined);
+});

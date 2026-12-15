@@ -28,6 +28,8 @@ import TriKanbanReworkGadgetView from './gadget/TriKanbanReworkGadgetView';
 import TriKanbanReworkGadgetEdit from './gadget/TriKanbanReworkGadgetEdit';
 import TriKanbanCycleTimeGadgetView from './gadget/TriKanbanCycleTimeGadgetView';
 import TriKanbanCycleTimeGadgetEdit from './gadget/TriKanbanCycleTimeGadgetEdit';
+import TriTeamAvailabilityGadgetView from './gadget/TriTeamAvailabilityGadgetView';
+import TriTeamAvailabilityGadgetEdit from './gadget/TriTeamAvailabilityGadgetEdit';
 
 const GADGETS = {
   'sprint-tri-burndown-gadget': { view: TriBurndownGadgetView, edit: TriBurndownGadgetEdit },
@@ -42,6 +44,7 @@ const GADGETS = {
   'sprint-tri-kanban-burnup-gadget': { view: TriKanbanBurnupGadgetView, edit: TriKanbanBurnupGadgetEdit },
   'sprint-tri-kanban-rework-gadget': { view: TriKanbanReworkGadgetView, edit: TriKanbanReworkGadgetEdit },
   'sprint-tri-kanban-cycle-time-gadget': { view: TriKanbanCycleTimeGadgetView, edit: TriKanbanCycleTimeGadgetEdit },
+  'sprint-tri-team-availability-gadget': { view: TriTeamAvailabilityGadgetView, edit: TriTeamAvailabilityGadgetEdit },
   'tri-space-capacity-settings-page': { view: TriCapacitySettingsPage },
   'tri-space-capacity-page': { view: TriCapacityPage },
 };

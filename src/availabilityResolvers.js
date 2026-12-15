@@ -759,6 +759,7 @@ function register(resolver, deps) {
         if (error) { results.push({ projectKey, name, error }); continue; }
         const ctx = await loadTeamContext(projectKey);
         const mapped = rows.filter(r => r.releaseId === target.id && r.startDate && r.endDate);
+        const withPeople = p.showNames !== false;
         const periods = mapped.map(r => {
           const start = A.localDateOf(r.startDate, off), end = A.localDateOf(r.endDate, off);
           if (!validPeriod({ start, end })) return null;
@@ -766,17 +767,18 @@ function register(resolver, deps) {
           return {
             id: String(r.id), name: r.name || String(r.id), start, end, state: r.state || r.status || null,
             ...periodSummary(res),
-            people: Object.fromEntries(res.rows.map(row => [row.accountId, { lost: row.stats.lv + row.stats.hol, max: row.stats.max }])),
+            people: withPeople ? Object.fromEntries(res.rows.map(row => [row.accountId, { lost: row.stats.lv + row.stats.hol, max: row.stats.max }])) : undefined,
           };
         }).filter(Boolean).sort((a, b) => (a.start < b.start ? -1 : 1));
-        const names = await displayNames(ctx.team.members.map(m => m.accountId));
+        const names = withPeople ? await displayNames(ctx.team.members.map(m => m.accountId)) : {};
         const roleCounts = {};
         ctx.team.members.forEach(m => { roleCounts[m.role] = (roleCounts[m.role] || 0) + 1; });
         results.push({
           projectKey, name, boardType, releaseName: target.name, releaseDate: target.releaseDate,
           teamSize: ctx.team.members.length, roleCounts, roleMinimums: ctx.team.roleMinimums, periods,
-          // Names are only returned for spaces the viewer can browse (checked above).
-          people: ctx.team.members.map(m => ({ accountId: m.accountId, role: m.role, displayName: names[m.accountId]?.displayName || 'Unknown user' })),
+          // Names are only returned for spaces the viewer can browse (checked
+          // above), and not at all when the gadget is set to totals only.
+          people: withPeople ? ctx.team.members.map(m => ({ accountId: m.accountId, role: m.role, displayName: names[m.accountId]?.displayName || 'Unknown user' })) : undefined,
         });
       } catch (e) {
         if (e instanceof InputError || e instanceof AccessError) results.push({ projectKey, error: e.message });
