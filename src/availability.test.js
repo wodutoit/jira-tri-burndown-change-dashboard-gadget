@@ -236,12 +236,46 @@ test('teamFte', () => {
 test('bundled holiday file covers every region for 2027–2029', () => {
   const data = require('./holidays/holidays.json');
   assert.deepEqual(data.years, [2027, 2028, 2029]);
+  assert.equal(Object.keys(data.days).length, data.regions.length);
   for (const r of data.regions) {
     const list = data.days[r.code] || [];
     assert.ok(list.length > 0, `no holidays for ${r.code}`);
-    for (const [d] of list) {
+    let prev = '';
+    for (const [d, name, flags = ''] of list) {
       assert.ok(A.isISODate(d), `${r.code} ${d}`);
       assert.ok(A.isWeekday(d), `${r.code} ${d} is a weekend`);
+      assert.ok(d > prev, `${r.code} ${d} is out of order or repeated`);
+      assert.ok(typeof name === 'string' && name.trim(), `${r.code} ${d} has no name`);
+      assert.match(flags, /^[se]*$/, `${r.code} ${d} has unknown flags`);
+      prev = d;
     }
+    for (const y of data.years) assert.ok(list.some(([d]) => d.startsWith(`${y}-`)), `${r.code} has nothing in ${y}`);
   }
+  assert.ok(!/date-holidays|CC-BY-SA/i.test(data.source), 'holiday data must not come from a share-alike dataset');
+});
+
+test('bundled holidays match dates confirmed on official government pages', () => {
+  const data = require('./holidays/holidays.json');
+  const has = (region, date) => data.days[region].some(([d]) => d === date);
+  // Spot checks read off the official pages listed in src/holidays/SOURCES.md.
+  const confirmed = {
+    'AU-ACT': ['2027-05-31', '2028-03-13', '2029-05-28'],
+    'AU-NSW': ['2027-04-26', '2027-12-28'],
+    'AU-NT': ['2027-08-02', '2028-05-01'],
+    'AU-QLD': ['2027-10-04', '2028-01-03', '2029-05-07'],
+    'AU-SA': ['2027-03-08', '2027-12-28', '2028-10-02'],
+    'AU-TAS': ['2027-03-08', '2029-03-12'],
+    'AU-VIC': ['2027-11-02', '2028-03-13'],
+    'AU-WA': ['2027-09-27', '2028-11-13', '2029-03-19'],
+    NZ: ['2027-06-25', '2028-07-14', '2029-07-06', '2027-01-04'],
+    'NZ-STL': ['2027-03-30'],
+    'NZ-CAN': ['2027-11-12'],
+    US: ['2027-06-18', '2027-12-31', '2028-11-10', '2029-11-12'],
+    ZA: ['2027-03-22', '2027-12-27'],
+    PH: ['2027-03-25', '2027-08-30', '2027-11-02', '2027-12-24'],
+    FJ: ['2027-05-14', '2027-05-28', '2027-10-11', '2027-10-29'],
+  };
+  for (const [region, dates] of Object.entries(confirmed)) for (const d of dates) assert.ok(has(region, d), `${region} missing ${d}`);
+  // Not whole-day public holidays: evening-only days, the NSW bank holiday, and Fiji's former Constitution Day.
+  assert.ok(!has('AU-SA', '2027-12-24') && !has('AU-NT', '2027-12-31') && !has('AU-NSW', '2027-08-02') && !has('FJ', '2027-09-07'));
 });

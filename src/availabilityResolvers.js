@@ -680,10 +680,19 @@ function register(resolver, deps) {
   });
 
   // ── Holidays ──
+  // Years an admin can view and correct: the bundled years, plus the current
+  // year if it comes earlier and the year after the bundled data ends, so a
+  // missed holiday can be added before the next data update.
+  const calendarYears = () => {
+    const first = Math.min(Number(nowISO().slice(0, 4)), HOLIDAYS.years[0]);
+    const last = Math.max(...HOLIDAYS.years) + 1;
+    return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  };
+
   define('getHolidayCalendar', async (p) => {
     if (!REGION_CODES.has(p.region)) throw new InputError('Unknown region.');
     const year = Number(p.year);
-    if (!HOLIDAYS.years.includes(year)) throw new InputError('Year not covered by the holiday data.');
+    if (!calendarYears().includes(year)) throw new InputError('Year not covered by the holiday data.');
     const overrides = (await kvs.get(K.overrides(p.region))) || {};
     const idx = A.buildHolidayIndex(HOLIDAYS, { [p.region]: overrides });
     const perms = await permsFor(null);
@@ -692,7 +701,7 @@ function register(resolver, deps) {
         .sort((a, b) => (a.date < b.date ? -1 : 1)),
       canEdit: perms.jiraAdmin,
       regions: HOLIDAYS.regions.map(r => ({ code: r.code, label: r.label })),
-      years: HOLIDAYS.years, version: HOLIDAYS.version, source: HOLIDAYS.source,
+      years: calendarYears(), dataYears: HOLIDAYS.years, version: HOLIDAYS.version, source: HOLIDAYS.source,
     };
   });
 
@@ -700,6 +709,8 @@ function register(resolver, deps) {
     await requireJiraAdmin();
     if (!REGION_CODES.has(p.region)) throw new InputError('Unknown region.');
     if (!A.isISODate(p.date)) throw new InputError('Invalid date.');
+    if (!calendarYears().includes(Number(p.date.slice(0, 4)))) throw new InputError('Year not covered by the holiday data.');
+    if (p.action === 'add' && !A.isWeekday(p.date)) throw new InputError('Weekend dates never affect availability, so there is no need to add them.');
     const o = (await kvs.get(K.overrides(p.region))) || { added: [], hidden: [] };
     o.added = (o.added || []).filter(a => a.date !== p.date);
     o.hidden = (o.hidden || []).filter(d => d !== p.date);

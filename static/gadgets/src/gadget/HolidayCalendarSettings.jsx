@@ -70,7 +70,7 @@ export default function HolidayCalendarSettings() {
                   </td>
                   <td style={{ ...S.td, textAlign: 'right' }}>
                     {data.canEdit && (h.source === 'bundled'
-                      ? <button style={S.smallBtn} disabled={busy} onClick={() => act({ action: 'hide', date: h.date })}>Hide</button>
+                      ? <button style={S.smallBtn} disabled={busy} title="Not observed: treat this date as a normal working day" onClick={() => act({ action: 'hide', date: h.date })}>Hide</button>
                       : <button style={S.smallBtn} disabled={busy} onClick={() => act({ action: 'reset', date: h.date })}>{hidden ? 'Restore' : 'Remove'}</button>)}
                   </td>
                 </tr>
@@ -87,9 +87,9 @@ export default function HolidayCalendarSettings() {
         </div>
       )}
       <div style={S.hint}>
-        {data ? `Data version ${data.version}, covering ${data.years[0]}–${data.years[data.years.length - 1]}. Source: ${data.source}. ` : ''}
+        {data ? `Data version ${data.version}, covering ${(data.dataYears || data.years)[0]}–${(data.dataYears || data.years).slice(-1)[0]}. Source: ${data.source}. ` : ''}
         Weekend dates aren't listed because they never change availability. {data?.canEdit
-          ? 'Changes here apply site-wide to everyone with this home region.'
+          ? 'Use Hide for a holiday your organisation doesn\'t observe, and Add holiday for one that is missing. Changes apply site-wide to everyone with this home region and are kept when the bundled data is updated.'
           : 'Only Jira admins can add or hide holidays. Team-only days (shutdowns, offsites) are set per space on the Capacity page, under Team & availability → People.'}
       </div>
     </div>

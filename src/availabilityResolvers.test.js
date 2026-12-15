@@ -219,6 +219,34 @@ test('holiday overrides need a Jira admin', async () => {
   assert.ok(cal.holidays.some(h => h.date === '2027-12-23' && h.source === 'admin'));
 });
 
+test('admins can hide a holiday that is not observed, restore it, and add missed ones', async () => {
+  reset();
+  await seedTeam();
+  jiraAdmin = true;
+  const stateOn = async (date) => {
+    const r = await call('getTeamAvailability', { projectKey: 'APO', start: date, end: date });
+    return r.rows.find(x => x.accountId === 'acc-dev-002').states[date].s;
+  };
+  // Easter Monday 2027 is bundled for AU-NSW.
+  assert.equal(await stateOn('2027-03-29'), 'ph');
+  assert.equal((await call('setHolidayOverride', { region: 'AU-NSW', action: 'hide', date: '2027-03-29' })).ok, true);
+  assert.equal(await stateOn('2027-03-29'), 'av');
+  const cal = await call('getHolidayCalendar', { region: 'AU-NSW', year: 2027 });
+  assert.ok(cal.holidays.some(h => h.date === '2027-03-29' && h.source === 'hidden'));
+  await call('setHolidayOverride', { region: 'AU-NSW', action: 'reset', date: '2027-03-29' });
+  assert.equal(await stateOn('2027-03-29'), 'ph');
+  // A missed holiday becomes a non-working day for everyone in the region.
+  assert.equal(await stateOn('2027-07-12'), 'av');
+  await call('setHolidayOverride', { region: 'AU-NSW', action: 'add', date: '2027-07-12', name: 'Local show day' });
+  assert.equal(await stateOn('2027-07-12'), 'ph');
+  // Weekends are rejected; the year after the bundled data can be managed, later years cannot.
+  assert.match((await call('setHolidayOverride', { region: 'AU-NSW', action: 'add', date: '2027-07-10', name: 'Sat' })).error, /Weekend/);
+  const next = Math.max(...require('./holidays/holidays.json').years) + 1;
+  assert.equal((await call('setHolidayOverride', { region: 'AU-NSW', action: 'add', date: `${next}-01-02`, name: 'Next year' })).ok, true);
+  assert.ok((await call('getHolidayCalendar', { region: 'AU-NSW', year: next })).holidays.some(h => h.date === `${next}-01-02`));
+  assert.match((await call('setHolidayOverride', { region: 'AU-NSW', action: 'add', date: `${next + 1}-01-02`, name: 'Too far' })).error, /not covered/);
+});
+
 test('removing someone from their last team erases their record', async () => {
   reset();
   await seedTeam();

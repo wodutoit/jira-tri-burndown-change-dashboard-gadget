@@ -55,7 +55,7 @@ None of these are checkable from code — they're steps in the Developer Console
 - **New scopes:** `read:jira-user` (user picker, display names at read time, `mypermissions` checks) and `report:personal-data` (Atlassian personal data reporting). New `scheduledTrigger` (weekly). Re-consent needed (`forge install --upgrade`), deploy with `--approve MAJOR_VERSION_RULE`.
 - **Personal data:** the first feature that stores personal data (account IDs + leave dates). Only account IDs are stored; profile data is fetched at read time; no leave reasons; 18-month retention; closed accounts erased via the weekly report. `PRIVACY.md` rewritten to say so — the old "no user-identifying information" statement now applies only to the issue cache.
 - **No egress:** public holidays are bundled (`src/holidays/holidays.json`), not fetched. Still no `permissions.external`.
-- **Licence:** the bundled holiday data is CC BY-SA 4.0 (from date-holidays). See `src/holidays/NOTICE.md` — needs a licence check against the MIT listing before submission.
+- **Licence:** the bundled holiday data is hand-compiled from official government sources (dates and holiday names only, no third-party dataset); sources and attribution are in `src/holidays/SOURCES.md`. Do not reintroduce a share-alike (CC BY-SA) holiday package — the date-holidays package was removed for that reason.
 - **Listing:** TRI Team Availability needs a screenshot and a dedicated icon (it borrows `tri-velocity.svg`), and a USAGE.md section (added).
 
 ## Legal and community
