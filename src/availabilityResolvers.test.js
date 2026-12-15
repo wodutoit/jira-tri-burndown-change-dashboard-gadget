@@ -333,9 +333,16 @@ test('dashboard rollup: totals-only sends no names; no access means no data', as
   const space = withNames.results[0];
   assert.equal(space.periods[0].start, '2027-03-22'); // Sydney-local date of the sprint start
   assert.equal(space.people.length, 2);
+  // Day grid data: team availability per working day, gap roles, and (names on) each person's day states.
+  const day = space.periods[0].days['2027-03-26'];
+  assert.ok(day.M > 0 && day.A < day.M);
+  assert.ok(Array.isArray(day.gaps));
+  assert.equal(space.periods[0].people['acc-dev-002'].states['2027-03-26'].s, 'ph');
+  assert.equal(space.periods[0].people['acc-dev-002'].states['2027-03-26'].name, 'Good Friday');
   const totalsOnly = await run({ spaces: [{ projectKey: 'APO' }], utcOffsetMinutes: 600, showNames: false });
   assert.equal(totalsOnly.results[0].people, undefined);
   assert.equal(totalsOnly.results[0].periods[0].people, undefined);
+  assert.ok(totalsOnly.results[0].periods[0].days['2027-03-26']); // totals stay available without names
   assert.equal(JSON.stringify(totalsOnly).includes('acc-qa-001'), false);
   const denied = await run({ spaces: [{ projectKey: 'SEC' }] });
   assert.match(denied.results[0].error, /access/);

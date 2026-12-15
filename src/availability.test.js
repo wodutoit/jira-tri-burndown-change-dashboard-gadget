@@ -138,6 +138,16 @@ test('computeTeamPeriod: per-person stats and allocation-weighted totals', () =>
   assert.equal(r.rows[0].states['2027-03-22'].name, 'Public Holiday');
 });
 
+test('computeTeamPeriod: daily team availability adds up to the period totals', () => {
+  const r = sprint14();
+  assert.deepEqual(Object.keys(r.daily), r.bizDays);
+  const sum = k => Math.round(Object.values(r.daily).reduce((a, v) => a + v[k], 0) * 100) / 100;
+  assert.equal(sum('M'), r.totals.M);
+  assert.equal(sum('A'), r.totals.A);
+  // Good Friday: the AU and ZA holidays take most of the team out that day.
+  assert.ok(r.daily['2027-03-26'].A < r.daily['2027-03-26'].M);
+});
+
 test('suggested capacity uses the FTE baseline so leavers lower it', () => {
   const r = sprint14();
   // fteNow = 1 + 1 + 0.5*0.8 + 1 = 3.4 → denom 34
