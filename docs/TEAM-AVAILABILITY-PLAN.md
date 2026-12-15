@@ -17,7 +17,7 @@ capacity can then start from the person-days actually available, not a flat stor
 | Leave | Blocks (from–to) with optional half day at either end; single days and half days from the grid (click to cycle, drag to paint). Values are only "away" or "half day". **No reason, type or free text.** |
 | Holidays | Bundled file for 2027–2029: Australia (8 states/territories), New Zealand (national + regional anniversary days), USA (federal), South Africa, Philippines, Fiji. Admins can add, hide or rename dates per region site-wide. Per-space custom days cover shutdowns and offsites. |
 | Roles | Each member has a role **per team** (site list: Developer, QA, Business analyst, Designer, Tech lead; admins can add more). Each person can also list roles they "can cover". |
-| Coverage | A space can set a minimum headcount per role per working day (default: QA needs 1). The sprint grid shows a coverage row per such role. A day is a **gap** when the role is below its minimum while anyone else on the team is working. |
+| Coverage | A space can set a minimum headcount per working day for **any** role (default: QA needs 1; the mockup also sets Developer ≥ 3). Headcount counts allocation % and half days. The sprint grid shows a coverage row per such role. A day is a **gap** when the role is below its minimum on a day the team is working. Roles with no minimum are never flagged. |
 | Cover | Click a gap to pick cover: a teammate who can cover the role, or someone with that role on another team. Candidates show their availability that day, including leave and their own holidays. Cross-team cover is *proposed* until the coverer or their space admin confirms it; once confirmed it moves that day from their team to this one. |
 | Capacity | Suggested = Base Capacity × availability. It's shown beside Capacity and never overwrites it; "Use" writes it as the row's override. A phase 2 setting can make it the default for rows with no override. |
 | Dashboard | New gadget **TRI Team Availability**: one release across spaces on a shared date axis. It follows TRI Release Filter and matches releases by name. It shows totals only unless the viewer can browse the space. |
@@ -38,7 +38,8 @@ suggested capacity     = Base Capacity × Σ (allocation × days available) ÷ (
 
 Team-wide availability hides single points of failure. In the mockup, Apollo's only QA works from South Africa. In
 Sprint 14 she has Human Rights Day, Good Friday and Family Day off while the US developer works, which gives three days
-with no QA even though nobody took leave. So:
+with no QA even though nobody took leave. Apollo also needs 3 developers a day. Over Easter, regional holidays plus
+overlapping leave leave only 1–2.5 developers on four days. So:
 
 - Summaries show availability **by role** and the number of **gap days**, and name the bottleneck role. The Sprints table gets a Gaps column.
 - The Add leave dialog warns before saving if the leave would leave a role below its minimum.
