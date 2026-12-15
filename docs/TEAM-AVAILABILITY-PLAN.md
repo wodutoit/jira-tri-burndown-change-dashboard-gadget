@@ -50,7 +50,7 @@ overlapping leave leave only 1–2.5 developers on four days. So:
 ## Holidays data
 
 - File `src/holidays/holidays-2027-2029.json` (under 150 KB). Record: `{ region, date, name, observed, estimated, source, verified }`.
-- Generated offline by a developer-run script, for example the `date-holidays` npm package as a pinned dev dependency after licence review. Before each commit the output is checked by hand against official sources.
+- Compiled by hand from official government holiday pages (state/territory governments, employment.govt.nz, OPM, gov.za, the Philippine proclamation, fiji.gov.fj), with years not yet published following the statutory rules those pages state. No third-party holiday package or dataset: `date-holidays` was tried and removed because its data is CC BY-SA (share-alike). Sources are listed in `src/holidays/SOURCES.md`.
 - **No runtime calls to an outside holiday service.** The listing keeps its "no data leaves Atlassian" claim.
 - Not knowable in advance, so they're flagged `estimated` until confirmed and corrected through in-app overrides:
   - Philippines: Eid'l Fitr, Eid'l Adha, special non-working days.

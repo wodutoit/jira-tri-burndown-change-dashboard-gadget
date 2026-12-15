@@ -469,7 +469,7 @@ s{color:var(--m-subtlest)}
           <li><b>One shared effective-capacity resolver</b> (override → suggestion if enabled → base), so TRI Velocity, Release Capacity, Portfolio and the Confluence export can never disagree.</li>
           <li><b>Resolvers:</b> roster CRUD, user search, leave CRUD, availability for a date range, holiday regions and overrides, and a cross-space release rollup for the gadget.</li>
           <li><b>UI:</b> <code>TriCapacityPage.jsx</code> gets a sub-tab bar for the first time (Sprints, Team &amp; availability). The holiday calendar goes on <code>TriCapacitySettingsPage.jsx</code>.</li>
-          <li><b>Holiday file</b> <code>src/holidays/holidays-2027-2029.json</code>, under 150 KB. It's produced by a developer-run generator script (for example the <code>date-holidays</code> npm package as a pinned dev dependency, after licence review), then checked by hand against official sources before commit.</li>
+          <li><b>Holiday file</b> <code>src/holidays/holidays-2027-2029.json</code>, under 150 KB. It's compiled by hand from official government holiday pages (no third-party holiday package, which avoids share-alike licensing), with sources listed alongside the file.</li>
           <li><b>Manifest:</b> a user-read scope (<code>read:jira-user</code>, or granular <code>read:user:jira</code> + <code>read:avatar:jira</code>; confirm against the user-search endpoint), <code>report:personal-data</code>, a weekly <code>scheduledTrigger</code>, and in phase 3 the new gadget.</li>
           <li><b>Deploy:</b> new scopes mean <code>forge deploy --approve MAJOR_VERSION_RULE</code>, then <code>forge install --upgrade</code> with a re-consent prompt on each site.</li>
         </ul>
