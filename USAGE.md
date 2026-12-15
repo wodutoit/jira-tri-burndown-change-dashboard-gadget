@@ -169,6 +169,26 @@ Each space can save a snapshot of its Capacity tab to a Confluence page — hand
 
 **Who can save, and where.** The page is written as the person who clicks the button, so they need permission to add pages in the target Confluence space — if they don't, Confluence refuses and the app says so. Anyone who can see the page in Confluence can read the figures, so choose the space accordingly. If the parent page or folder is later deleted, archived, or moved to another space, saving tells you and points you back to the setting to pick a new one. Saving requires the app to be installed on Confluence as well as Jira on your site.
 
+## Team availability — who is in, and what that means for capacity
+
+The Capacity tab has a second view, **Team & availability**, next to **Sprints** (or **Iterations**). It records who is on the team, where they work and when they're away, so each sprint or iteration's capacity can start from the person-days actually available.
+
+**Set up the team (People view, project admins).** Search for each person and add them with their **role on this team** (Developer, QA, Business analyst, Designer, Tech lead) and **home region** (for example *Australia | NSW*). Region decides which public holidays apply to them. You can also set the days they work (for example Monday–Thursday), their **allocation** to this team (for someone split across teams), optional on-team dates, and any other roles they can **cover**. Region, working days and "can cover" belong to the person and apply on every team they're on; people can edit their own.
+
+**Record leave.** Use **+ Add leave** for a block: pick the dates, tick a half day at either end if needed, and the dialog tells you how many working days it costs (weekends, their non-working days and public holidays are skipped). For single days, click a day in the Sprint view to cycle **Away → Half day → Available**, or drag along a row to mark a run; an **Undo** appears for a few seconds. Leave is entered once per person and shows in every team they're on. There's no reason or notes field, on purpose.
+
+**Coverage rules and gaps.** Under **Coverage rules** on the People view, set the fewest people a role needs each working day — for example *QA 1*, or *Developer 3*. Allocation and half days count. The Sprint view then adds a coverage row for each such role, and any working day below the minimum shows as a red **gap** (for example the team's only QA on a public holiday in their country while everyone else is working). Project admins can click a gap to **plan cover**: a teammate who lists the role under "can cover", or someone with that role on another team. Cover from another team is a request until that person or their space admin accepts it on their own People view; once confirmed, the day counts for your team and comes off theirs.
+
+**Suggested capacity.** Each sprint or iteration shows **Suggested capacity = Base Capacity × the share of person-days available**. Click **Use** (Sprints table) or **Use N SP as capacity** (Sprint view) to save it as that row's capacity — it never changes anything on its own. To make suggestions follow team size changes, click **Record today's team as baseline** on the People view when you set Base Capacity. For Scrum spaces, **Settings → Capacity Planning → Team Availability: capacity source** can make every sprint without its own capacity use the suggestion automatically, everywhere capacity is used (this page, TRI Velocity, TRI Release Capacity, Portfolio Planning).
+
+**Release view.** With Release Mapping on, the Release view shows each person against the release's sprints or iterations, coverage-gap days per role, and suggested versus planned capacity for the whole release.
+
+**Public holidays.** 2027–2029 holidays for Australian states and territories, New Zealand (national and regional anniversary days), USA (federal), South Africa, the Philippines and Fiji ship with the app. Some dates are announced each year (for example Eid in the Philippines, Diwali in Fiji); those are marked *estimated* or may be missing. Jira admins can add, hide or restore dates under **Settings → Capacity Planning → Holiday calendars**, and project admins can add team-only days (shutdowns, offsites) under **Custom days for this space**.
+
+**TRI Team Availability gadget.** Shows one release across several spaces on a shared timeline: each sprint or iteration is shaded by availability, with a red badge for coverage-gap days. It follows a **TRI Release Filter** gadget if you tick *Use dashboard release filter*. Viewers can expand a space to see who is away — only for spaces they can browse — or you can set the gadget to show totals only.
+
+**Privacy.** Only Atlassian account IDs are stored for people; names come from Jira each time. Leave is deleted after 18 months, and anyone whose Atlassian account is closed is removed automatically. See [PRIVACY.md](PRIVACY.md).
+
 ## TRI Kanban Burnup, TRI Kanban Rework, and TRI Kanban Cycle Time
 
 These three are Kanban-only siblings of the Scrum gadgets above, reporting against a **Capacity iteration** (see the Capacity section above) instead of a Jira sprint — so a space needs **Capacity Planning enabled with a Kanban board** before any of them will have anything to point at.

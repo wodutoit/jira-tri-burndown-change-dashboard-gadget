@@ -239,6 +239,10 @@ TRI Release Filter mirrors the sprint filter but is fully independent of it: its
 
 ### Known simplifications
 
+- **Team Availability writes are last-write-wins.** Two admins editing the same team (or the same person's leave) at the same moment can overwrite each other's change; there's no version check on `avail-team:*`/`avail-person:*`. Same class as the rest of the app's kvs writes.
+- **Team Availability cover candidates** from other teams are found by scanning every `avail-team:*` key (up to 50 spaces, permission-checked per space, 25 used). Fine for typical sites; a very large site would need an index.
+- **Team Availability holiday data** ends in 2029 and has known gaps (see `src/holidays/NOTICE.md`); regenerate with `npm run build-holidays` and check by hand against official sources.
+
 - The sprint picker uses the project's first board. If a project has multiple boards, only the first one returned by Jira is used.
 - The sprint picker's "Closed" group only lists the 10 most recently closed sprints (all active sprints are always listed). Older sprints aren't selectable from the dropdown.
 - The project picker fetches up to 100 projects in one page — add pagination if your site has more.
