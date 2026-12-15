@@ -197,7 +197,7 @@ s{color:var(--m-subtlest)}
 
 <header class="band hero">
   <div class="wrap">
-    <span class="draft">Draft for review · December 2026 · [AI: Claude – requirements &amp; mockups]</span>
+    <span class="draft">Design agreed, ready for Phase 1 · 15 Dec 2026 · [AI: Claude – requirements &amp; mockups]</span>
     <h1>Team availability planning</h1>
     <p>Record who is on each team, where they work and when they're away, once per person. Each sprint's capacity then starts from the real number of person-days available, not a flat story-point figure.</p>
   </div>
@@ -306,7 +306,7 @@ s{color:var(--m-subtlest)}
         <li>The Add leave dialog warns before saving if the leave would leave a role uncovered.</li>
       </ul>
       <h3>Effect on capacity</h3>
-      <p>Gaps don't change the suggested story points by default. They show as a warning next to it, and as a Gaps column on the Sprints tab. Whether a bottleneck should also lower the suggestion is listed under Open decisions.</p>
+      <p>Gaps don't change the suggested story points by default. They show as a warning next to it, and as a Gaps column on the Sprints tab. Decided: a bottleneck warns but doesn't lower the suggestion.</p>
     </div>
   </div>
 </section>
@@ -340,7 +340,7 @@ s{color:var(--m-subtlest)}
           <tr><th>Country</th><th>Region choices</th></tr>
           <tr><td>Australia</td><td>NSW, VIC, QLD, SA, WA, TAS, ACT, NT (national days included in each)</td></tr>
           <tr><td>New Zealand</td><td>National, plus each regional anniversary area (Auckland, Wellington, Canterbury, Otago and others)</td></tr>
-          <tr><td>USA</td><td>Federal (states are an open decision below)</td></tr>
+          <tr><td>USA</td><td>Federal only (decided); company days are added as overrides</td></tr>
           <tr><td>South Africa</td><td>National</td></tr>
           <tr><td>Philippines</td><td>National: regular and special non-working days</td></tr>
           <tr><td>Fiji</td><td>National</td></tr>
@@ -492,10 +492,10 @@ s{color:var(--m-subtlest)}
 
 <section class="band sec tint">
   <div class="wrap">
-    <h2>Open decisions</h2>
-    <p>None of these blocks the design. The first option in each is the recommendation.</p>
+    <h2>Decisions</h2>
+    <p>Confirmed 15 December 2026: Phase 1 uses the recommended option in every row. The alternatives are kept for reference.</p>
     <div class="scroll"><table class="req">
-      <tr><th>Decision</th><th>Recommended</th><th>Alternative</th></tr>
+      <tr><th>Decision</th><th>Decided</th><th>Not chosen</th></tr>
       <tr><td>US holidays</td><td>Federal only. Most US companies set their own list, so admins add company days as overrides.</td><td>All 50 states as regions</td></tr>
       <tr><td>Who edits others' leave</td><td>Project admins, plus self-service</td><td>Anyone on the team</td></tr>
       <tr><td>Holiday override scope</td><td>Site-wide per region, plus per-space custom days</td><td>Per space only</td></tr>
@@ -731,7 +731,7 @@ const R=[
 ['C-1','Suggested capacity = Base Capacity × availability, shown beside each sprint or iteration\'s Capacity on the Sprints tab.','must',1],
 ['C-2','The suggestion never overwrites a value. “Use” writes it as that row\'s override.','must',1],
 ['C-3','Optional capacity source setting (Manual or Availability). With Availability, rows without an override use the suggestion. Every reader uses one shared effective-capacity resolver.','should',2],
-['C-4','A bottleneck doesn\'t change the suggested number by default; it shows as a warning beside it (see open decisions).','must',1],
+['C-4','A bottleneck doesn\'t change the suggested number by default; it shows as a warning beside it.','must',1],
 ['Dashboard'],
 ['D-1','New gadget TRI Team Availability: one release across spaces on a shared date axis, each sprint or iteration shaded by availability, with gap-day badges.','must',3],
 ['D-2','Follows TRI Release Filter. Releases matched by name, like TRI Release Capacity.','should',3],

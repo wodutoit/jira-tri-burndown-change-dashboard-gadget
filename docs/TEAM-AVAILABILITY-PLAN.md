@@ -1,6 +1,6 @@
 # Team Availability — design plan
 
-Status: **design draft, not started**. [AI: Claude – requirements & mockups]; needs human review before any build work.
+Status: **design agreed, not started**. Decisions confirmed 2026-12-15 (see Decisions below). [AI: Claude – requirements & mockups]
 Interactive mockups: [`team-availability-mockups.html`](team-availability-mockups.html) (download and open in a browser). It uses sample people and sample holiday dates.
 
 Records who is on each team, where they work and when they're away, once per person. Each sprint or iteration's
@@ -44,7 +44,7 @@ overlapping leave leave only 1–2.5 developers on four days. So:
 - Summaries show availability **by role** and the number of **gap days**, and name the bottleneck role. The Sprints table gets a Gaps column.
 - The Add leave dialog warns before saving if the leave would leave a role below its minimum.
 - Release view and the dashboard gadget show gap days per role, per sprint and per space.
-- Gaps don't change the suggested story points by default (warning only; see Open decisions).
+- Gaps don't change the suggested story points. They're a warning only (decided).
 - Later (phase 4): compare test-phase story points, from the existing status → Test phase mapping, against QA person-days to show test load per QA day.
 
 ## Holidays data
@@ -135,9 +135,11 @@ Review tier: the authorization checks are Tier 1 (access control). The manifest 
    - "My availability" self-service page
    - Holiday data for 2030 onwards
 
-## Open decisions (recommended first)
+## Decisions (confirmed 2026-12-15)
 
-| Decision | Recommended | Alternative |
+Phase 1 uses the "Decided" option in every row. Alternatives are kept for reference.
+
+| Decision | Decided | Not chosen |
 | --- | --- | --- |
 | US holidays | Federal only; company days added as overrides | All 50 states as regions |
 | Who edits others' leave | Project admins, plus self-service | Anyone on the team |
