@@ -3,23 +3,26 @@ import { view } from '@forge/bridge';
 import { editStyles as S, DisplayModeSection } from './sprintConfigShared';
 import { useSprintSourceConfig } from './useSprintSourceConfig';
 import SprintSourceFields from './SprintSourceFields';
+import ReturnTypeSection from './ReturnTypeSection';
 
 export default function TriReworkGadgetEdit() {
   const cfg = useSprintSourceConfig();
   const [displayMode, setDisplayMode] = useState('chart');
+  const [returnIssueType, setReturnIssueType] = useState('');
   const [saving, setSaving] = useState(false);
   const [hydratedDisplayMode, setHydratedDisplayMode] = useState(false);
 
-  // Pull the saved displayMode out once initialConfig has loaded.
+  // Pull the saved displayMode / returnIssueType out once initialConfig has loaded.
   if (!hydratedDisplayMode && cfg.initialConfig) {
     if (cfg.initialConfig.displayMode) setDisplayMode(cfg.initialConfig.displayMode);
+    if (cfg.initialConfig.returnIssueType) setReturnIssueType(cfg.initialConfig.returnIssueType);
     setHydratedDisplayMode(true);
   }
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      await view.submit({ ...cfg.getSourcePayload(), displayMode });
+      await view.submit({ ...cfg.getSourcePayload(), displayMode, returnIssueType });
     } finally {
       setSaving(false);
     }
@@ -35,8 +38,17 @@ export default function TriReworkGadgetEdit() {
 
       <div style={S.divider} />
 
+      <ReturnTypeSection
+        title="6. Return Issue Type (optional)"
+        projectKey={cfg.projectKey}
+        value={returnIssueType}
+        onChange={setReturnIssueType}
+      />
+
+      <div style={S.divider} />
+
       <DisplayModeSection
-        title="6. Display As"
+        title="7. Display As"
         displayMode={displayMode}
         setDisplayMode={setDisplayMode}
         hint='Chart shows daily rework event count. Table lists every rework event ("Sprint Rework Events") — a ticket leaving a Test-phase status to anywhere other than Done.'

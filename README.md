@@ -167,6 +167,8 @@ Every TRI-* gadget shares the same first steps in its edit screen:
 
 TRI Scope Change and TRI Rework add a **Display As** choice (Chart / Table / Both side-by-side / Both stacked). When showing just one of Chart or Table, a toggle next to the gadget's Refresh button lets viewers switch between them live without editing the config.
 
+TRI Rework and TRI Kanban Rework also add an optional **Return Issue Type** (a subtask type chosen from the space's subtask types via the `getProjectSubtaskTypes` resolver). When set, `computeReworkData` skips Return issues for the classic test→dev rework events and `computeReturnsData` (`src/returns.js`, unit-tested in `src/returns.test.js`) reports Returns per parent plus their backward moves; blank = unchanged behaviour. No new manifest scopes.
+
 TRI Cycle Time adds **Hours per Story Point** (default 4h = 1 SP) and a **Business Hours** window (start hour / end hour / UTC offset, default 9–17 UTC+10) used for its business-hours math — it has no chart, only the cycle-time table.
 
 ## Velocity gadget

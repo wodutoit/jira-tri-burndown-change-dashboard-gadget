@@ -19,7 +19,7 @@ The Capacity page's Scrum view can also **write** to Jira: editing a sprint's Go
 
 ## What the app stores
 
-The app caches a trimmed subset of the above (issue keys, issue titles, story-point values, status-change timestamps, sprint-membership event timestamps, and issue creation dates) in Forge Storage, which is hosted on Atlassian's infrastructure and scoped to your site's installation of this app. This cache exists purely to avoid re-fetching the same sprint data on every page load — it holds no data beyond what's described above, and no user-identifying information.
+The app caches a trimmed subset of the above (issue keys, issue titles, issue types, the key and title of an issue's parent ticket, story-point values, status-change timestamps, sprint-membership event timestamps, and issue creation dates) in Forge Storage, which is hosted on Atlassian's infrastructure and scoped to your site's installation of this app. This cache exists purely to avoid re-fetching the same sprint data on every page load — it holds no data beyond what's described above, and no user-identifying information.
 
 Each gadget's configuration (which space/sprint it's pointed at, its status-to-phase mapping, and its display settings) is stored using Jira's own standard dashboard-gadget configuration mechanism, not a separate database.
 

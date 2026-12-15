@@ -62,6 +62,18 @@ Both, side by side (this is what "Both" looks like on a wide enough dashboard co
 TRI Rework works the same way — a chart of how often work gets sent back out of testing, and/or a table of each individual rework event:
 ![TRI Rework chart and table side by side](docs/screenshots/TRI-Rework-Chart-Table-Sidebyside.png)
 
+### Returns (optional, TRI Rework and TRI Kanban Rework)
+
+If your team raises a **Return** subtask when work fails testing or review, pick that subtask type under **Return Issue Type (optional)** in the gadget's settings. Leave it as "None" and the gadget behaves exactly as described above.
+
+With a type picked, the gadget adds a **Returns** section under the chart/table:
+- **Returns per ticket** — Returns are grouped under the ticket they were raised against, with how many Returns that ticket has. Expand a row to see each Return.
+- **Backward moves** — how many times each Return moved backwards between statuses (for example Testing → In Progress, or Code Review → In Progress). Moving sideways into or out of Blocked doesn't count. A Return that is reopened from Done does.
+- **Chart** — a second (purple) bar per day shows the Returns' backward moves alongside the existing rework events.
+- **Not double counted** — Returns no longer appear in the ordinary rework events/chart, so each bounce is counted once, in the Returns section.
+- **Ignored Returns** — a Return whose current status is mapped to *Excluded* (for example "Not Required") is dropped, so test or cancelled Returns don't count.
+- **Which sprint/iteration** — in TRI Rework a Return belongs to the sprint its parent ticket is in. In TRI Kanban Rework (which has no sprint membership) a Return is included when its parent ticket was active during the iteration's dates, or — if the parent wasn't picked up — when the Return itself was active in that period.
+
 ## TRI Cycle Time
 
 Adds two more settings beyond the shared ones:
