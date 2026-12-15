@@ -46,7 +46,7 @@ export default function HolidayCalendarSettings() {
           {(data?.regions || [{ code: region, label: region }]).map(r => <option key={r.code} value={r.code}>{r.label}</option>)}
         </select>
         <select value={year ?? ''} onChange={e => setYear(Number(e.target.value))} style={{ ...S.select, width: 'auto' }} aria-label="Year">
-          {(data?.years || [2027, 2028, 2029]).map(y => <option key={y} value={y}>{y}</option>)}
+          {(data?.years || [2026, 2027, 2028, 2029]).map(y => <option key={y} value={y}>{y}</option>)}
         </select>
       </div>
       {error && <div style={S.error}>{error}</div>}
