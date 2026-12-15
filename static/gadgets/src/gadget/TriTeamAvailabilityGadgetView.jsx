@@ -8,7 +8,9 @@ const LABEL_W = 130;
 
 // TRI Team Availability — one release across spaces. Each space's sprints or
 // iterations sit on one shared date axis (schedules rarely line up), shaded by
-// team availability, with a red badge for coverage-gap days.
+// team availability, with a red badge for coverage-gap days. Kanban spaces
+// follow the Scrum spaces' release timeframe; with only Kanban spaces the
+// gadget shows their active and future iterations.
 export default function TriTeamAvailabilityGadgetView() {
   const [config, setConfig] = useState(null);
   const [releaseName, setReleaseName] = useState('');
@@ -52,6 +54,9 @@ export default function TriTeamAvailabilityGadgetView() {
   const failed = (data.results || []).filter(r => r.error);
   const allPeriods = ok.flatMap(r => r.periods);
   const roles = data.roles || [];
+  const kanbanOnly = data.timeframe ? !data.timeframe.hasScrum : false;
+  const autoLabel = kanbanOnly ? 'Active and future iterations' : 'Auto — next release per space';
+  const timeframeNote = r => (r.timeframe === 'overlap' ? ' · iterations in this timeframe' : r.timeframe === 'active-future' ? ' · active and future iterations' : '');
 
   // Shared axis: from the earliest period start to the latest end (or the release date).
   const starts = allPeriods.map(p => p.start).sort();
@@ -81,16 +86,18 @@ export default function TriTeamAvailabilityGadgetView() {
   return (
     <div style={{ padding: '14px 16px 16px', fontFamily: 'inherit', color: 'var(--text)', fontSize: 13, opacity: fetching ? 0.7 : 1 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        {!filterEngaged ? (
+        {!filterEngaged && kanbanOnly && !(data.releaseNames || []).length ? (
+          <div style={{ fontWeight: 700 }}>Active and future iterations</div>
+        ) : !filterEngaged ? (
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'var(--text-subtlest)' }}>Release</span>
             <select value={releaseName} onChange={e => setReleaseName(e.target.value)}
               style={{ border: '1px solid var(--border)', borderRadius: 4, padding: '5px 8px', fontSize: 13, color: 'var(--text)', background: 'var(--surface)', fontFamily: 'inherit', width: 240 }}>
-              <option value="">Auto — next release per space</option>
+              <option value="">{autoLabel}</option>
               {(data.releaseNames || []).map(n => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
-        ) : <div style={{ fontWeight: 700 }}>Release: {filter.releaseName || 'Auto'}</div>}
+        ) : <div style={{ fontWeight: 700 }}>Release: {filter.releaseName || (kanbanOnly ? 'Active and future iterations' : 'Auto')}</div>}
         <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--text-subtle)', flexWrap: 'wrap' }}>
           {[['ok', '90%+'], ['warn', '75–89%'], ['bad', 'Under 75%']].map(([k, l]) => (
             <span key={k}><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: TONE[k].bg, border: `1px solid ${TONE[k].text}`, verticalAlign: -1, marginRight: 4 }} />{l}</span>
@@ -101,7 +108,7 @@ export default function TriTeamAvailabilityGadgetView() {
 
       {allPeriods.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(9em, 1fr))', gap: 10, marginBottom: 14 }}>
-          <Kpi label="Release availability" value={M ? pct(A / M) : '—'} />
+          <Kpi label={kanbanOnly && !effectiveRelease ? 'Availability' : 'Release availability'} value={M ? pct(A / M) : '—'} />
           <Kpi label="Person-days lost" value={n1(M - A)} />
           <Kpi label="Coverage gap days" value={String(G)} sub={Object.entries(gapRoles).map(([r, n]) => `${roleName(roles, r)} ${n}`).join(' · ')} danger={G > 0} />
           {lowest && <Kpi label="Lowest point" value={`${pct(lowest.factor)}`} sub={`${lowest.space} · ${lowest.name}`} />}
@@ -109,7 +116,7 @@ export default function TriTeamAvailabilityGadgetView() {
       )}
 
       {allPeriods.length === 0 ? (
-        <div style={{ padding: '12px 0', color: 'var(--text-subtlest)', fontSize: 12 }}>No sprints or iterations are mapped to this release yet.</div>
+        <div style={{ padding: '12px 0', color: 'var(--text-subtlest)', fontSize: 12 }}>{kanbanOnly && !effectiveRelease ? 'No active or future iterations yet. Add them on each space\'s Iterations tab.' : 'No sprints or iterations are mapped to this release yet.'}</div>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <div style={{ minWidth: 560 }}>
@@ -124,7 +131,7 @@ export default function TriTeamAvailabilityGadgetView() {
                     aria-expanded={open === r.projectKey}>
                     <strong style={{ fontSize: 13 }}>{config.showNames !== false ? (open === r.projectKey ? '▾ ' : '▸ ') : ''}{r.name}</strong>
                     <span style={{ display: 'block', fontSize: 11, color: 'var(--text-subtlest)' }}>
-                      {r.boardType === 'kanban' ? 'Kanban' : 'Scrum'} · {r.teamSize} {r.teamSize === 1 ? 'person' : 'people'}
+                      {r.boardType === 'kanban' ? 'Kanban' : 'Scrum'} · {r.teamSize} {r.teamSize === 1 ? 'person' : 'people'}{timeframeNote(r)}
                       {Object.keys(r.roleMinimums || {}).length ? ` · ${Object.entries(r.roleMinimums).map(([k]) => `${r.roleCounts?.[k] || 0} ${roleName(roles, k)}`).join(', ')}` : ''}
                     </span>
                   </button>

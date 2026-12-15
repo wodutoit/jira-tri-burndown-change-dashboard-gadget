@@ -152,6 +152,21 @@ test('a person can edit their own leave; others need to be a project admin', asy
   assert.equal(store.get('avail-person:acc-qa-001').leave.length, 1);
 });
 
+test('team leave list: blocks with working-day cost, and Browse Projects required', async () => {
+  reset();
+  await seedTeam();
+  // Dev (AU-NSW): 25 Mar – 2 Apr 2027 skips the weekend, Good Friday and Easter Monday; half day at the end.
+  await call('saveLeaveBlock', { projectKey: 'APO', accountId: 'acc-dev-002', block: { start: '2027-03-25', end: '2027-04-02', endHalf: true } });
+  const r = await call('getTeamLeave', { projectKey: 'APO', todayISO: '2027-03-01' });
+  const dev = r.byPerson['acc-dev-002'];
+  assert.equal(dev.length, 1);
+  assert.deepEqual({ start: dev[0].start, end: dev[0].end, endHalf: dev[0].endHalf, counted: dev[0].counted }, { start: '2027-03-25', end: '2027-04-02', endHalf: true, counted: 4.5 });
+  assert.deepEqual(r.byPerson['acc-qa-001'], []);
+  assert.equal(JSON.stringify(r).includes('reason'), false);
+  const denied = await call('getTeamLeave', { projectKey: 'SEC' });
+  assert.match(denied.error, /access/);
+});
+
 test('leave can only be edited for members of the space being used', async () => {
   reset();
   await seedTeam();
@@ -325,6 +340,57 @@ test('dashboard rollup: totals-only sends no names; no access means no data', as
   const denied = await run({ spaces: [{ projectKey: 'SEC' }] });
   assert.match(denied.results[0].error, /access/);
   assert.equal(denied.results[0].periods, undefined);
+});
+
+test('dashboard rollup: Kanban spaces show active+future iterations alone, or follow the Scrum release timeframe', async () => {
+  reset();
+  await seedTeam();
+  perms.ZEN = { browse: true, admin: true };
+  await call('saveTeamMember', { projectKey: 'ZEN', accountId: 'acc-zqa-003', role: 'qa', region: 'US' });
+  const iterations = [
+    { id: 'it-1', name: 'It 1', startDate: '2027-02-01', endDate: '2027-02-19', status: 'completed' },
+    { id: 'it-2', name: 'It 2', startDate: '2027-03-08', endDate: '2027-03-26', status: 'active' },
+    { id: 'it-3', name: 'It 3', startDate: '2027-03-29', endDate: '2027-04-16', status: 'future' },
+    { id: 'it-4', name: 'It 4', startDate: '2027-05-03', endDate: '2027-05-21', status: 'future' },
+  ];
+  const defs2 = {};
+  R.register({ define: (name, fn) => { defs2[name] = fn; } }, {
+    // Kanban space without Release Mapping; Scrum space with it.
+    getCapacitySettingsFor: async k => ({ baseCapacitySp: 40, releaseMappingEnabled: k === 'APO' }),
+    getSpaceName: async k => `Space ${k}`,
+    fetchProjectVersions: async () => [{ id: 'v1', name: 'R1', released: false, archived: false, releaseDate: '2027-04-02' }],
+    pickAutoVersion: v => v[0],
+    fetchReleaseMappedRows: async k => (k === 'ZEN'
+      ? { boardType: 'kanban', rows: iterations }
+      : { boardType: 'scrum', rows: [{ id: 1, name: 'S14', releaseId: 'v1', startDate: '2027-03-22', endDate: '2027-04-02' }] }),
+  });
+  const run = payload => defs2.getTeamAvailabilityRollup({ payload, context: { accountId: 'acc-admin-000' } });
+
+  const alone = await run({ spaces: [{ projectKey: 'ZEN' }] });
+  assert.equal(alone.timeframe.mode, 'iterations');
+  assert.equal(alone.timeframe.hasScrum, false);
+  assert.equal(alone.results[0].error, undefined);
+  assert.equal(alone.results[0].timeframe, 'active-future');
+  assert.deepEqual(alone.results[0].periods.map(p => p.id), ['it-2', 'it-3', 'it-4']);
+
+  const mixed = await run({ spaces: [{ projectKey: 'APO' }, { projectKey: 'ZEN' }] });
+  assert.equal(mixed.timeframe.mode, 'release');
+  assert.deepEqual([mixed.timeframe.start, mixed.timeframe.end], ['2027-03-22', '2027-04-02']);
+  assert.deepEqual(mixed.results.map(r => r.projectKey), ['APO', 'ZEN']); // configured order kept
+  assert.equal(mixed.results[1].timeframe, 'overlap');
+  assert.deepEqual(mixed.results[1].periods.map(p => p.id), ['it-2', 'it-3']); // iterations overlapping 22 Mar – 2 Apr
+
+  // A Scrum space still needs Release Mapping.
+  const defs3 = {};
+  R.register({ define: (name, fn) => { defs3[name] = fn; } }, {
+    getCapacitySettingsFor: async () => ({ baseCapacitySp: 40, releaseMappingEnabled: false }),
+    getSpaceName: async k => `Space ${k}`,
+    fetchProjectVersions: async () => [],
+    pickAutoVersion: () => null,
+    fetchReleaseMappedRows: async () => ({ boardType: 'scrum', rows: [] }),
+  });
+  const noMapping = await defs3.getTeamAvailabilityRollup({ payload: { spaces: [{ projectKey: 'APO' }] }, context: { accountId: 'acc-admin-000' } });
+  assert.match(noMapping.results[0].error, /Release Mapping/);
 });
 
 test('an admin cannot approve their own cross-team request by adding the person to their roster', async () => {

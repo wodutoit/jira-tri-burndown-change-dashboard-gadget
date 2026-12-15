@@ -7,9 +7,11 @@ import { fmtDay, n1, roleName } from './availabilityUi';
 // costs (working days counted, weekends/holidays skipped, coverage gaps it
 // would create). Also lists and deletes the person's existing leave.
 // There is deliberately no reason, type or notes field.
-export default function LeaveDialog({ projectKey, people, roles, initialAccountId, initialStart, onClose, onSaved }) {
+export default function LeaveDialog({ projectKey, people, roles, initialAccountId, initialStart, initialBlock, onClose, onSaved }) {
   const [accountId, setAccountId] = useState(initialAccountId || people[0]?.accountId || '');
-  const [form, setForm] = useState({ id: null, start: initialStart || '', end: initialStart || '', startHalf: false, endHalf: false });
+  const [form, setForm] = useState(initialBlock
+    ? { id: initialBlock.id, start: initialBlock.start, end: initialBlock.end, startHalf: !!initialBlock.startHalf, endHalf: !!initialBlock.endHalf }
+    : { id: null, start: initialStart || '', end: initialStart || '', startHalf: false, endHalf: false });
   const [preview, setPreview] = useState(null);
   const [existing, setExisting] = useState([]);
   const [busy, setBusy] = useState(false);

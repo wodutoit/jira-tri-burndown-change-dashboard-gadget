@@ -20,7 +20,7 @@ export default function AvailabilityTab({ projectKey, boardType, baseCapacitySp,
   const [view, setView] = useState('sprint');
   const [error, setError] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [leaveFor, setLeaveFor] = useState(null); // { accountId, start } | null
+  const [leaveFor, setLeaveFor] = useState(null); // { accountId, start, block? } | null
 
   const loadMeta = useCallback(() => invoke('getAvailabilityMeta', { projectKey }).then(res => {
     if (res.error) setError(res.error); else setMeta(res);
@@ -94,11 +94,12 @@ export default function AvailabilityTab({ projectKey, boardType, baseCapacitySp,
       ) : <div style={S.notice}>The release view needs Release Mapping, which you can turn on in this space's Capacity Planning settings.</div>)}
 
       {view === 'people' && (
-        <AvailabilityPeopleView projectKey={projectKey} meta={meta} onChanged={onChanged} onOpenLeave={accountId => setLeaveFor({ accountId, start: period?.start })} />
+        <AvailabilityPeopleView projectKey={projectKey} meta={meta} periods={periods} periodWord={periodWord} refreshKey={refreshKey} onChanged={onChanged}
+          onOpenLeave={(accountId, block) => setLeaveFor({ accountId, start: period?.start, block })} />
       )}
 
       {leaveFor && (
-        <LeaveDialog projectKey={projectKey} people={editablePeople} roles={meta.roles} initialAccountId={leaveFor.accountId} initialStart={leaveFor.start}
+        <LeaveDialog projectKey={projectKey} people={editablePeople} roles={meta.roles} initialAccountId={leaveFor.accountId} initialStart={leaveFor.start} initialBlock={leaveFor.block}
           onClose={() => setLeaveFor(null)} onSaved={() => onChanged()} />
       )}
     </div>
