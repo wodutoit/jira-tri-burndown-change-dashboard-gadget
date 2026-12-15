@@ -452,6 +452,28 @@ function register(resolver, deps) {
     return { leave: (person?.leave || []).slice().sort((a, b) => (a.start < b.start ? -1 : 1)) };
   });
 
+  // Every team member's leave blocks with their working-day cost, for the
+  // People view's leave list. Same visibility as the Sprint grid (Browse
+  // Projects): the grid already shows these days to anyone who can browse.
+  define('getTeamLeave', async (p) => {
+    const projectKey = validKey(p.projectKey);
+    await requireBrowse(projectKey);
+    const ctx = await loadTeamContext(projectKey);
+    const today = A.isISODate(p.todayISO) ? p.todayISO : nowISO().slice(0, 10);
+    const byPerson = {};
+    for (const m of ctx.team.members) {
+      const person = ctx.persons[m.accountId];
+      if (!person) { byPerson[m.accountId] = []; continue; }
+      byPerson[m.accountId] = A.pruneOldLeave(person.leave || [], today)
+        .slice().sort((a, b) => (a.start < b.start ? -1 : 1))
+        .map(b => ({
+          id: b.id, start: b.start, end: b.end, startHalf: !!b.startHalf, endHalf: !!b.endHalf,
+          counted: A.previewLeave({ person, block: b, holidays: ctx.holidays, customDays: ctx.customDays }).counted,
+        }));
+    }
+    return { byPerson };
+  });
+
   define('previewLeaveBlock', async (p, context) => {
     const projectKey = validKey(p.projectKey);
     const accountId = validAccount(p.accountId);
@@ -751,57 +773,120 @@ function register(resolver, deps) {
   });
 
   // ── Dashboard gadget (TRI Team Availability) ──
+  // Timeframe rules:
+  //  - Scrum (and any non-Kanban) spaces show the sprints mapped to the chosen
+  //    release (or each space's auto-picked next release) — Release Mapping required.
+  //  - Kanban spaces follow the Scrum spaces' timeframe when there are any: every
+  //    iteration overlapping the earliest-to-latest mapped sprint dates.
+  //  - With only Kanban spaces, they show their active and future iterations, or
+  //    the iterations mapped to the chosen release if the space maps releases.
   define('getTeamAvailabilityRollup', async (p) => {
     const spaces = (Array.isArray(p.spaces) ? p.spaces : []).slice(0, 20);
     if (!spaces.length) return { results: [], error: 'No spaces configured.' };
     const todayISO = A.isISODate(p.todayISO) ? p.todayISO : nowISO().slice(0, 10);
     const off = Number.isFinite(Number(p.utcOffsetMinutes)) ? Number(p.utcOffsetMinutes) : 0;
-    const results = [];
+    const withPeople = p.showNames !== false;
     const releaseNames = new Set();
-    for (const s of spaces) {
-      const projectKey = s?.projectKey;
+    const results = new Array(spaces.length);
+    const fail = (i, projectKey, e, name) => {
+      if (e instanceof InputError || e instanceof AccessError) results[i] = { projectKey, name, error: e.message };
+      else { console.error(`[availability] rollup ${projectKey}: ${e?.message}`); results[i] = { projectKey, name, error: "Couldn't load this space." }; }
+    };
+
+    // Pass 1: access, settings and rows for every space.
+    const loaded = [];
+    for (let i = 0; i < spaces.length; i++) {
+      const projectKey = spaces[i]?.projectKey;
       try {
         validKey(projectKey);
         const perms = await permsFor(projectKey);
-        if (!perms.browse) { results.push({ projectKey, error: "You don't have access to this space." }); continue; }
+        if (!perms.browse) { results[i] = { projectKey, error: "You don't have access to this space." }; continue; }
         const name = await deps.getSpaceName(projectKey);
         const settings = await deps.getCapacitySettingsFor(projectKey);
-        if (!settings.releaseMappingEnabled) { results.push({ projectKey, name, error: 'Release Mapping is not enabled for this space.' }); continue; }
-        const versions = await deps.fetchProjectVersions(projectKey);
-        versions.filter(v => !v.archived).forEach(v => releaseNames.add(v.name));
-        const target = p.releaseName ? versions.find(v => v.name === p.releaseName) : deps.pickAutoVersion(versions, todayISO);
-        if (!target) { results.push({ projectKey, name, error: 'No matching release.' }); continue; }
         const { rows, boardType, error } = await deps.fetchReleaseMappedRows(projectKey);
-        if (error) { results.push({ projectKey, name, error }); continue; }
-        const ctx = await loadTeamContext(projectKey);
-        const mapped = rows.filter(r => r.releaseId === target.id && r.startDate && r.endDate);
-        const withPeople = p.showNames !== false;
-        const periods = mapped.map(r => {
-          const start = A.localDateOf(r.startDate, off), end = A.localDateOf(r.endDate, off);
-          if (!validPeriod({ start, end })) return null;
-          const res = computeWith(ctx, projectKey, start, end, settings.baseCapacitySp);
-          return {
-            id: String(r.id), name: r.name || String(r.id), start, end, state: r.state || r.status || null,
-            ...periodSummary(res),
-            people: withPeople ? Object.fromEntries(res.rows.map(row => [row.accountId, { lost: row.stats.lv + row.stats.hol, max: row.stats.max }])) : undefined,
-          };
-        }).filter(Boolean).sort((a, b) => (a.start < b.start ? -1 : 1));
-        const names = withPeople ? await displayNames(ctx.team.members.map(m => m.accountId)) : {};
-        const roleCounts = {};
-        ctx.team.members.forEach(m => { roleCounts[m.role] = (roleCounts[m.role] || 0) + 1; });
-        results.push({
-          projectKey, name, boardType, releaseName: target.name, releaseDate: target.releaseDate,
-          teamSize: ctx.team.members.length, roleCounts, roleMinimums: ctx.team.roleMinimums, periods,
-          // Names are only returned for spaces the viewer can browse (checked
-          // above), and not at all when the gadget is set to totals only.
-          people: withPeople ? ctx.team.members.map(m => ({ accountId: m.accountId, role: m.role, displayName: names[m.accountId]?.displayName || 'Unknown user' })) : undefined,
-        });
-      } catch (e) {
-        if (e instanceof InputError || e instanceof AccessError) results.push({ projectKey, error: e.message });
-        else { console.error(`[availability] rollup ${projectKey}: ${e?.message}`); results.push({ projectKey, error: "Couldn't load this space." }); }
-      }
+        if (error) { results[i] = { projectKey, name, error }; continue; }
+        const kanban = boardType === 'kanban';
+        if (!kanban && !settings.releaseMappingEnabled) { results[i] = { projectKey, name, error: 'Release Mapping is not enabled for this space.' }; continue; }
+        let versions = [];
+        if (settings.releaseMappingEnabled) {
+          versions = await deps.fetchProjectVersions(projectKey);
+          versions.filter(v => !v.archived).forEach(v => releaseNames.add(v.name));
+        }
+        loaded.push({ i, projectKey, name, settings, rows: rows || [], boardType: kanban ? 'kanban' : (boardType || 'scrum'), kanban, versions });
+      } catch (e) { fail(i, projectKey, e); }
     }
-    return { results, releaseNames: [...releaseNames].sort(), roles: await loadRoles() };
+
+    const periodOf = (r) => {
+      const start = A.localDateOf(r.startDate, off), end = A.localDateOf(r.endDate, off);
+      if (!validPeriod({ start, end })) return null;
+      return { r, start, end };
+    };
+    const build = async (sp, picked, extra) => {
+      const ctx = await loadTeamContext(sp.projectKey);
+      const periods = picked.map(({ r, start, end }) => {
+        const res = computeWith(ctx, sp.projectKey, start, end, sp.settings.baseCapacitySp);
+        return {
+          id: String(r.id), name: r.name || String(r.id), start, end, state: r.state || r.status || null,
+          ...periodSummary(res),
+          people: withPeople ? Object.fromEntries(res.rows.map(row => [row.accountId, { lost: row.stats.lv + row.stats.hol, max: row.stats.max }])) : undefined,
+        };
+      }).sort((a, b) => (a.start < b.start ? -1 : 1));
+      const names = withPeople ? await displayNames(ctx.team.members.map(m => m.accountId)) : {};
+      const roleCounts = {};
+      ctx.team.members.forEach(m => { roleCounts[m.role] = (roleCounts[m.role] || 0) + 1; });
+      results[sp.i] = {
+        projectKey: sp.projectKey, name: sp.name, boardType: sp.boardType, ...extra,
+        teamSize: ctx.team.members.length, roleCounts, roleMinimums: ctx.team.roleMinimums, periods,
+        // Names are only returned for spaces the viewer can browse (checked
+        // above), and not at all when the gadget is set to totals only.
+        people: withPeople ? ctx.team.members.map(m => ({ accountId: m.accountId, role: m.role, displayName: names[m.accountId]?.displayName || 'Unknown user' })) : undefined,
+      };
+    };
+
+    // Pass 2: release-based spaces set the timeframe.
+    let windowStart = null, windowEnd = null;
+    for (const sp of loaded.filter(x => !x.kanban)) {
+      try {
+        const target = p.releaseName ? sp.versions.find(v => v.name === p.releaseName) : deps.pickAutoVersion(sp.versions, todayISO);
+        if (!target) { results[sp.i] = { projectKey: sp.projectKey, name: sp.name, error: 'No matching release.' }; continue; }
+        const picked = sp.rows.filter(r => r.releaseId === target.id && r.startDate && r.endDate).map(periodOf).filter(Boolean);
+        picked.forEach(x => {
+          if (!windowStart || x.start < windowStart) windowStart = x.start;
+          if (!windowEnd || x.end > windowEnd) windowEnd = x.end;
+        });
+        await build(sp, picked, { releaseName: target.name, releaseDate: target.releaseDate, timeframe: 'release' });
+      } catch (e) { fail(sp.i, sp.projectKey, e, sp.name); }
+    }
+
+    // Pass 3: Kanban spaces follow that timeframe, or show active + future iterations.
+    const mode = windowStart ? 'release' : 'iterations';
+    for (const sp of loaded.filter(x => x.kanban)) {
+      try {
+        const all = sp.rows.filter(r => r.startDate && r.endDate).map(periodOf).filter(Boolean);
+        let picked, extra;
+        if (mode === 'release') {
+          picked = all.filter(x => x.start <= windowEnd && x.end >= windowStart);
+          extra = { timeframe: 'overlap' };
+        } else {
+          const target = p.releaseName && sp.settings.releaseMappingEnabled ? sp.versions.find(v => v.name === p.releaseName) : null;
+          if (target) {
+            picked = all.filter(x => x.r.releaseId === target.id);
+            extra = { timeframe: 'release', releaseName: target.name, releaseDate: target.releaseDate };
+          } else {
+            picked = all.filter(x => x.r.status === 'active' || x.r.status === 'future');
+            extra = { timeframe: 'active-future' };
+          }
+        }
+        await build(sp, picked, extra);
+      } catch (e) { fail(sp.i, sp.projectKey, e, sp.name); }
+    }
+
+    return {
+      results: results.filter(Boolean),
+      releaseNames: [...releaseNames].sort(),
+      timeframe: { mode, start: windowStart, end: windowEnd, hasScrum: loaded.some(x => !x.kanban) },
+      roles: await loadRoles(),
+    };
   });
 }
 

@@ -2,17 +2,29 @@ import React, { useState, useEffect } from 'react';
 import { invoke } from '@forge/bridge';
 import { editStyles as S } from './sprintConfigShared';
 import { localTodayISO } from './gadgetUtils';
-import { fmtDay, n1, roleName, initials, avatarColour, WORKDAY_LABELS } from './availabilityUi';
+import { fmtDay, dayName, n1, roleName, initials, avatarColour, WORKDAY_LABELS } from './availabilityUi';
 
 // Roster: role, "can cover" roles, home region, working days, allocation and
 // on-team dates per person, plus role minimums, the FTE baseline, custom
 // non-working days and cover requests. Project admins edit everything; a
 // person can edit their own region, working days and "can cover" roles.
-export default function AvailabilityPeopleView({ projectKey, meta, onChanged, onOpenLeave }) {
+// Each person's leave shows as a summary that expands into a list of blocks.
+export default function AvailabilityPeopleView({ projectKey, meta, periods = [], periodWord = 'sprint', refreshKey, onChanged, onOpenLeave }) {
   const isAdmin = meta.perms.admin;
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(null);
+  const [leave, setLeave] = useState(null); // { [accountId]: blocks }
+  const [openLeave, setOpenLeave] = useState(() => new Set());
+  const today = localTodayISO();
+
+  const loadLeave = () => invoke('getTeamLeave', { projectKey, todayISO: localTodayISO() })
+    .then(res => { if (res.error) setError(res.error); else setLeave(res.byPerson || {}); })
+    .catch(e => setError(String(e.message || e)));
+  useEffect(() => { loadLeave(); }, [projectKey, refreshKey]);
+  const toggle = id => setOpenLeave(cur => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allOpen = meta.team.members.length > 0 && meta.team.members.every(m => openLeave.has(m.accountId));
+  const deleteBlock = async (accountId, blockId) => { if (await run(() => invoke('deleteLeaveBlock', { projectKey, accountId, blockId }))) loadLeave(); };
 
   const run = async (fn) => {
     setBusy(true); setError(null);
@@ -43,23 +55,38 @@ export default function AvailabilityPeopleView({ projectKey, meta, onChanged, on
           <table style={{ ...S.table, minWidth: 820 }}>
             <thead>
               <tr>
-                <th style={S.th}>Person</th><th style={S.th}>Role on this team</th><th style={S.th}>Can cover</th>
+                <th style={{ ...S.th, width: 28, padding: '6px 4px' }}>
+                  <button style={TOGGLE} onClick={() => setOpenLeave(allOpen ? new Set() : new Set(meta.team.members.map(m => m.accountId)))}
+                    aria-label={allOpen ? 'Hide everyone\'s leave' : 'Show everyone\'s leave'} title={allOpen ? 'Hide all leave' : 'Show all leave'}>{allOpen ? '▾' : '▸'}</button>
+                </th>
+                <th style={S.th}>Person</th><th style={S.th}>Leave</th><th style={S.th}>Role on this team</th><th style={S.th}>Can cover</th>
                 <th style={S.th}>Home region</th><th style={S.th}>Works</th><th style={S.th}>On this team</th>
                 <th style={S.th}>Dates on team</th><th style={S.th} />
               </tr>
             </thead>
             <tbody>
               {meta.team.members.length === 0 && (
-                <tr><td style={S.td} colSpan={8}>Nobody yet.{isAdmin ? ' Add people with the panel on the right.' : ' A project admin can add people.'}</td></tr>
+                <tr><td style={S.td} colSpan={10}>Nobody yet.{isAdmin ? ' Add people with the panel on the right.' : ' A project admin can add people.'}</td></tr>
               )}
               {meta.team.members.map(m => {
                 const self = m.accountId === meta.me;
                 const canProfile = isAdmin || self;
+                const open = openLeave.has(m.accountId);
+                const blocks = leave?.[m.accountId];
                 return (
-                  <tr key={m.accountId} style={S.row}>
+                  <React.Fragment key={m.accountId}>
+                  <tr style={{ ...S.row, ...(open ? { background: 'var(--surface-sunken)' } : null) }}>
+                    <td style={{ ...S.td, padding: '6px 4px' }}>
+                      <button style={TOGGLE} onClick={() => toggle(m.accountId)} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} leave for ${m.displayName}`}>{open ? '▾' : '▸'}</button>
+                    </td>
                     <td style={{ ...S.td, whiteSpace: 'nowrap' }}>
                       <span style={{ display: 'inline-grid', placeItems: 'center', width: 24, height: 24, borderRadius: '50%', background: avatarColour(m.accountId), color: '#fff', fontSize: 10, fontWeight: 700, marginRight: 8, verticalAlign: 'middle' }}>{initials(m.displayName)}</span>
                       {m.displayName}{self ? ' (you)' : ''}{m.inactive ? <span style={{ ...S.chip, marginLeft: 6, background: 'var(--filling-bg)', color: 'var(--filling-text)' }}>Inactive</span> : null}
+                    </td>
+                    <td style={{ ...S.td, padding: '4px 6px' }}>
+                      <button onClick={() => toggle(m.accountId)} aria-expanded={open} style={SUMMARY}>
+                        <LeaveSummary blocks={blocks} today={today} />
+                      </button>
                     </td>
                     <td style={S.td}>
                       <select value={m.role} disabled={!isAdmin || busy} onChange={e => saveMember(m, { role: e.target.value })} style={{ ...S.select, width: 'auto' }} aria-label={`Role for ${m.displayName}`}>
@@ -115,7 +142,6 @@ export default function AvailabilityPeopleView({ projectKey, meta, onChanged, on
                       ) : (m.from || m.to ? `${m.from ? fmtDay(m.from) : '…'} – ${m.to ? fmtDay(m.to) : '…'}` : '—')}
                     </td>
                     <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      {canProfile && <button style={S.smallBtn} onClick={() => onOpenLeave(m.accountId)}>Leave…</button>}
                       {isAdmin && (confirmRemove === m.accountId ? (
                         <>
                           <button style={{ ...S.dangerBtn, marginLeft: 6 }} disabled={busy} title="Their leave is deleted if they aren't on any other team."
@@ -125,6 +151,16 @@ export default function AvailabilityPeopleView({ projectKey, meta, onChanged, on
                       ) : <button style={{ ...S.dangerBtn, marginLeft: 6 }} disabled={busy} onClick={() => setConfirmRemove(m.accountId)}>Remove</button>)}
                     </td>
                   </tr>
+                  {open && (
+                    <tr style={{ background: 'var(--surface-sunken)' }}>
+                      <td style={{ ...S.td, borderTop: 'none' }} />
+                      <td colSpan={9} style={{ ...S.td, borderTop: 'none', paddingTop: 0 }}>
+                        <LeaveRows member={m} blocks={blocks} today={today} periods={periods} periodWord={periodWord} canEdit={canProfile} busy={busy}
+                          onAdd={() => onOpenLeave(m.accountId)} onEdit={b => onOpenLeave(m.accountId, b)} onDelete={b => deleteBlock(m.accountId, b.id)} />
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 );
               })}
             </tbody>
@@ -142,6 +178,89 @@ export default function AvailabilityPeopleView({ projectKey, meta, onChanged, on
       <div style={S.hint}>
         Only each person's Atlassian account ID is stored; names are looked up from Jira when this page loads. Leave
         records dates only, with no reason or notes, and is deleted automatically after 18 months.
+      </div>
+    </div>
+  );
+}
+
+const TOGGLE = { border: 'none', background: 'none', color: 'var(--text-subtle)', cursor: 'pointer', fontSize: 12, padding: '2px 6px', borderRadius: 3, fontFamily: 'inherit' };
+const SUMMARY = { border: 'none', background: 'none', color: 'var(--text)', cursor: 'pointer', textAlign: 'left', padding: '4px 6px', borderRadius: 4, fontFamily: 'inherit', fontSize: 12, lineHeight: 1.35, minWidth: 160 };
+
+const blockStatus = (b, today) => (b.end < today ? 'past' : b.start <= today ? 'now' : 'next');
+function blockLabel(b) {
+  const day = d => `${dayName(d)} ${fmtDay(d)}`;
+  if (b.start === b.end) return `${day(b.start)} ${b.start.slice(0, 4)}${b.startHalf ? ' (half day)' : ''}`;
+  return `${day(b.start)}${b.startHalf ? ' (from midday)' : ''} – ${day(b.end)} ${b.end.slice(0, 4)}${b.endHalf ? ' (to midday)' : ''}`;
+}
+
+// One line per person: upcoming working days off and the next block.
+function LeaveSummary({ blocks, today }) {
+  if (!blocks) return <span style={{ color: 'var(--text-subtlest)' }}>…</span>;
+  if (!blocks.length) return <span style={{ color: 'var(--text-subtlest)' }}>No leave</span>;
+  const upcoming = blocks.filter(b => blockStatus(b, today) !== 'past');
+  if (!upcoming.length) {
+    return <span style={{ color: 'var(--text-subtle)' }}>No upcoming leave<span style={{ display: 'block', fontSize: 11, color: 'var(--text-subtlest)' }}>{blocks.length} taken in the last 18 months</span></span>;
+  }
+  const days = upcoming.reduce((a, b) => a + b.counted, 0);
+  const next = upcoming[0];
+  return (
+    <span>
+      <strong>{n1(days)} day{days === 1 ? '' : 's'} upcoming</strong>
+      <span style={{ color: 'var(--text-subtlest)' }}> · {upcoming.length} block{upcoming.length > 1 ? 's' : ''}</span>
+      <span style={{ display: 'block', fontSize: 11, color: 'var(--text-subtlest)', whiteSpace: 'nowrap' }}>{blockStatus(next, today) === 'now' ? 'Away now' : 'Next'}: {blockLabel(next)}</span>
+    </span>
+  );
+}
+
+// The expanded list: every leave block, its cost, the sprints it touches.
+function LeaveRows({ member, blocks, today, periods, periodWord, canEdit, busy, onAdd, onEdit, onDelete }) {
+  const first = (member.displayName || '').split(' ')[0];
+  const th = { textAlign: 'left', fontWeight: 600, color: 'var(--text-subtlest)', padding: '4px 8px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', fontSize: 11 };
+  const td = { padding: '5px 8px', borderBottom: '1px solid var(--border-subtle)', verticalAlign: 'middle' };
+  const chip = (bg, fg) => ({ ...S.chip, background: bg, color: fg, textTransform: 'none', letterSpacing: 0 });
+  return (
+    <div style={{ borderLeft: '3px solid var(--brand)', padding: '6px 0 6px 12px', margin: '2px 0 6px', maxWidth: 860 }}>
+      {!blocks ? <div style={{ fontSize: 12, color: 'var(--text-subtle)' }}>Loading leave…</div> : (
+        <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 12 }}>
+          <thead>
+            <tr><th style={th}>Dates</th><th style={{ ...th, textAlign: 'right' }}>Working days</th><th style={th}>{periodWord === 'iteration' ? 'Iterations' : 'Sprints'}</th><th style={th}>Status</th><th style={th} /></tr>
+          </thead>
+          <tbody>
+            {blocks.length === 0 && <tr><td style={{ ...td, color: 'var(--text-subtlest)' }} colSpan={5}>No leave recorded.</td></tr>}
+            {blocks.map(b => {
+              const st = blockStatus(b, today);
+              const touched = periods.filter(p => p.start <= b.end && p.end >= b.start);
+              return (
+                <tr key={b.id} style={{ color: st === 'past' ? 'var(--text-subtlest)' : 'var(--text)' }}>
+                  <td style={{ ...td, whiteSpace: 'nowrap' }}>{blockLabel(b)}</td>
+                  <td style={{ ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{n1(b.counted)}</td>
+                  <td style={td}>
+                    {touched.length ? touched.map(p => <span key={p.id} style={{ ...chip('var(--info-bg)', 'var(--info-text)'), marginRight: 4 }}>{p.name}</span>) : '—'}
+                  </td>
+                  <td style={td}>
+                    {st === 'now' && <span style={chip('var(--filling-bg)', 'var(--filling-text)')}>Away now</span>}
+                    {st === 'next' && <span style={chip('var(--ok-bg)', 'var(--ok-text)')}>Upcoming</span>}
+                    {st === 'past' && <span style={chip('var(--surface-hover)', 'var(--text-subtle)')}>Taken</span>}
+                  </td>
+                  <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {canEdit && (
+                      <>
+                        <button style={S.smallBtn} disabled={busy} onClick={() => onEdit(b)}>Edit</button>
+                        <button style={{ ...S.dangerBtn, marginLeft: 6 }} disabled={busy} onClick={() => onDelete(b)} aria-label={`Delete leave ${blockLabel(b)}`}>Delete</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+        {canEdit && <button style={S.smallBtn} onClick={onAdd}>+ Add leave for {first}</button>}
+        <span style={{ fontSize: 11, color: 'var(--text-subtlest)' }}>
+          Working days skip weekends, days {first} doesn't work and their region's public holidays. Leave older than 18 months is removed automatically.
+        </span>
       </div>
     </div>
   );

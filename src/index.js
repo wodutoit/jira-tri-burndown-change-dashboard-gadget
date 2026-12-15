@@ -1382,7 +1382,7 @@ resolver.define('setCapacityPlanningEnabled', async ({ payload }) => {
 // extra property-check request per project. Bounded and one-off (Edit mode
 // only), not a hot path.
 resolver.define('getCapacityEnabledProjects', async ({ payload }) => {
-  const { boardTypeFilter, releaseMappingFilter, portfolioFilter } = payload ?? {};
+  const { boardTypeFilter, releaseMappingFilter, portfolioFilter, teamAvailabilityFilter } = payload ?? {};
   try {
     const res = await asUser().requestJira(
       route`/rest/api/3/project/search?maxResults=100&orderBy=name`,
@@ -1431,6 +1431,23 @@ resolver.define('getCapacityEnabledProjects', async ({ payload }) => {
     if (releaseMappingFilter) {
       const settingsList = await Promise.all(enabled.map(p => kvs.get(`capacity-settings:${p.key}`)));
       enabled = enabled.filter((_, i) => settingsList[i]?.releaseMappingEnabled === true);
+    }
+
+    // TRI Team Availability's space picker: Kanban spaces (they follow the
+    // Scrum spaces' timeframe, or show active and future iterations) plus
+    // spaces with Release Mapping on. One board lookup per remaining space.
+    if (teamAvailabilityFilter) {
+      const settingsList = await Promise.all(enabled.map(p => kvs.get(`capacity-settings:${p.key}`)));
+      const keep = await Promise.all(enabled.map(async (p, i) => {
+        if (settingsList[i]?.releaseMappingEnabled === true) return true;
+        try {
+          const { board, error } = await getBoardForProject(p.key);
+          return !error && (await resolveBoardType(board)) === 'kanban';
+        } catch (_) {
+          return false;
+        }
+      }));
+      enabled = enabled.filter((_, i) => keep[i]);
     }
 
     // TRI Portfolio Distribution's space picker: Portfolio Planning on AND a

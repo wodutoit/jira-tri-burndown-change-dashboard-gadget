@@ -5,9 +5,9 @@ import { localTodayISO } from './gadgetUtils';
 import { utcOffsetMinutes } from './availabilityUi';
 import VelocitySpaceRow from './VelocitySpaceRow';
 
-// TRI Team Availability — configuration: spaces (Release Mapping enabled),
-// default release (matched by name across spaces), and whether to follow a
-// TRI Release Filter gadget on the same dashboard.
+// TRI Team Availability — configuration: spaces (Kanban spaces, or spaces with
+// Release Mapping enabled), default release (matched by name across spaces),
+// and whether to follow a TRI Release Filter gadget on the same dashboard.
 export default function TriTeamAvailabilityGadgetEdit() {
   const [projects, setProjects] = useState([]);
   const [spaces, setSpaces] = useState([{ projectKey: '' }]);
@@ -22,7 +22,7 @@ export default function TriTeamAvailabilityGadgetEdit() {
   useEffect(() => {
     view.theme.enable().catch(() => {});
     Promise.all([
-      invoke('getCapacityEnabledProjects', { releaseMappingFilter: true }),
+      invoke('getCapacityEnabledProjects', { teamAvailabilityFilter: true }),
       view.getContext().catch(() => ({})),
     ]).then(([proj, ctx]) => {
       if (proj.error) setError(proj.error);
@@ -61,7 +61,7 @@ export default function TriTeamAvailabilityGadgetEdit() {
       {error && <div style={S.error}>{error}</div>}
       <Section title="Spaces">
         {projects.length === 0 && (
-          <div style={S.hint}>No spaces have Release Mapping enabled yet. Turn it on in a project's Settings → Capacity Planning first.</div>
+          <div style={S.hint}>No spaces are available yet. Kanban spaces with Capacity Planning on can be added straight away; Scrum spaces need Release Mapping turned on in Settings → Capacity Planning.</div>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {spaces.map((space, i) => (
@@ -81,7 +81,7 @@ export default function TriTeamAvailabilityGadgetEdit() {
           <option value="">Auto — next release per space</option>
           {releaseNames.map(n => <option key={n} value={n}>{n}</option>)}
         </select>
-        <div style={S.hint}>Viewers can change this on the gadget. A release name is matched against each space's own releases, the same way TRI Release Capacity does it.</div>
+        <div style={S.hint}>Viewers can change this on the gadget. A release name is matched against each space's own releases, the same way TRI Release Capacity does it. Kanban spaces show every iteration that overlaps the Scrum spaces' sprints for that release; with only Kanban spaces, the gadget shows their active and future iterations unless you pick a release they map to.</div>
       </Section>
       <div style={S.divider} />
       <Section title="Dashboard filter">
