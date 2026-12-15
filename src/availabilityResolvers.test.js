@@ -1,0 +1,275 @@
+'use strict';
+// Authorization and data-handling tests for availabilityResolvers.js, with
+// @forge/api and @forge/kvs replaced by in-memory fakes. The permission checks
+// are exercised for real — nothing here mocks them away.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+
+// ── Fakes ────────────────────────────────────────────────────────────────────
+const store = new Map();
+const fakeKvs = {
+  get: async k => (store.has(k) ? JSON.parse(JSON.stringify(store.get(k))) : undefined),
+  set: async (k, v) => { store.set(k, JSON.parse(JSON.stringify(v))); },
+  delete: async k => { store.delete(k); },
+  query: () => {
+    let prefix = '';
+    const q = {
+      where: (_p, cond) => { prefix = cond.prefix; return q; },
+      limit: () => q,
+      cursor: () => q,
+      getMany: async () => ({ results: [...store.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, value]) => ({ key, value })) }),
+    };
+    return q;
+  },
+};
+// perms[projectKey] = { browse, admin }, jiraAdmin global
+let perms = {};
+let jiraAdmin = false;
+let reported = [];
+let closedAccounts = new Set();
+const json = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
+const fakeApi = {
+  route: (strings, ...vals) => strings.reduce((a, s, i) => a + s + (i < vals.length ? String(vals[i]) : ''), ''),
+  asUser: () => ({
+    requestJira: async (url) => {
+      if (url.startsWith('/rest/api/3/mypermissions')) {
+        const key = (url.match(/projectKey=([^&]+)/) || [])[1];
+        const p = perms[key] || {};
+        return json({ permissions: {
+          BROWSE_PROJECTS: { havePermission: !!p.browse },
+          ADMINISTER_PROJECTS: { havePermission: !!p.admin },
+          ADMINISTER: { havePermission: jiraAdmin },
+        } });
+      }
+      if (url.startsWith('/rest/api/3/user/bulk')) return json({ values: [] });
+      if (url.startsWith('/rest/api/3/user/search')) return json([
+        { accountId: 'acc-new-111', accountType: 'atlassian', displayName: 'New Person', active: true },
+        { accountId: 'app-bot-222', accountType: 'app', displayName: 'A bot', active: true },
+      ]);
+      return json({}, 404);
+    },
+  }),
+  privacy: {
+    reportPersonalData: async (accounts) => {
+      reported = accounts;
+      return accounts.filter(a => closedAccounts.has(a.accountId)).map(a => ({ accountId: a.accountId, status: 'closed' }));
+    },
+  },
+};
+const fakeKvsModule = { kvs: fakeKvs, WhereConditions: { beginsWith: prefix => ({ prefix }) } };
+function stub(name, exportsObj) {
+  const id = require.resolve(name, { paths: [path.join(__dirname, '..')] });
+  require.cache[id] = { id, filename: id, loaded: true, exports: exportsObj };
+}
+stub('@forge/api', fakeApi);
+stub('@forge/kvs', fakeKvsModule);
+const R = require('./availabilityResolvers');
+
+const defs = {};
+R.register({ define: (name, fn) => { defs[name] = fn; } }, {
+  getCapacitySettingsFor: async () => ({ baseCapacitySp: 40, releaseMappingEnabled: true }),
+  getSpaceName: async k => `Space ${k}`,
+  fetchProjectVersions: async () => [],
+  pickAutoVersion: () => null,
+  fetchReleaseMappedRows: async () => ({ rows: [] }),
+});
+const call = (name, payload, accountId = 'acc-admin-000') => defs[name]({ payload, context: { accountId } });
+
+function reset() {
+  store.clear();
+  perms = { APO: { browse: true, admin: true }, ZEN: { browse: true, admin: false }, SEC: { browse: false, admin: false } };
+  jiraAdmin = false;
+  reported = [];
+  closedAccounts = new Set();
+}
+
+async function seedTeam() {
+  await call('saveTeamMember', { projectKey: 'APO', accountId: 'acc-qa-001', role: 'qa', region: 'ZA' });
+  await call('saveTeamMember', { projectKey: 'APO', accountId: 'acc-dev-002', role: 'dev', region: 'AU-NSW' });
+}
+
+test('reads need Browse Projects on the space', async () => {
+  reset();
+  const denied = await call('getAvailabilityMeta', { projectKey: 'SEC' });
+  assert.match(denied.error, /access/);
+  const ok = await call('getAvailabilityMeta', { projectKey: 'APO' });
+  assert.equal(ok.error, undefined);
+  assert.equal(ok.perms.admin, true);
+  assert.ok(ok.regions.some(r => r.code === 'AU-NSW'));
+});
+
+test('only project admins can change the roster, roles or minimums', async () => {
+  reset();
+  perms.APO = { browse: true, admin: false };
+  const r1 = await call('saveTeamMember', { projectKey: 'APO', accountId: 'acc-qa-001', role: 'qa' });
+  assert.match(r1.error, /project admins/);
+  const r2 = await call('setRoleMinimums', { projectKey: 'APO', minimums: { qa: 1 } });
+  assert.match(r2.error, /project admins/);
+  const r3 = await call('searchAvailabilityUsers', { projectKey: 'APO', query: 'new' });
+  assert.match(r3.error, /project admins/);
+  assert.equal(store.size, 0);
+});
+
+test('input validation rejects bad keys, accounts, roles and regions', async () => {
+  reset();
+  assert.match((await call('saveTeamMember', { projectKey: '../x', accountId: 'acc-qa-001', role: 'qa' })).error, /project key/);
+  assert.match((await call('saveTeamMember', { projectKey: 'APO', accountId: 'unknown', role: 'qa' })).error, /account/);
+  assert.match((await call('saveTeamMember', { projectKey: 'APO', accountId: 'acc-qa-001', role: 'wizard' })).error, /role/);
+  assert.match((await call('saveTeamMember', { projectKey: 'APO', accountId: 'acc-qa-001', role: 'qa', region: 'XX' })).error, /region/);
+  assert.match((await call('getTeamAvailability', { projectKey: 'APO', start: '2027-01-01', end: '2027-12-31' })).error, /range/);
+});
+
+test('user search returns only real, active Atlassian accounts and stores nothing', async () => {
+  reset();
+  const r = await call('searchAvailabilityUsers', { projectKey: 'APO', query: 'new' });
+  assert.deepEqual(r.users.map(u => u.accountId), ['acc-new-111']);
+  assert.equal(store.size, 0);
+});
+
+test('only the account ID is stored for a person — no names', async () => {
+  reset();
+  await seedTeam();
+  const person = store.get('avail-person:acc-qa-001');
+  assert.deepEqual(Object.keys(person).sort(), ['accountId', 'canCover', 'covers', 'leave', 'region', 'teams', 'updatedAt', 'workDays']);
+  assert.equal(JSON.stringify([...store.values()]).includes('displayName'), false);
+});
+
+test('a person can edit their own leave; others need to be a project admin', async () => {
+  reset();
+  await seedTeam();
+  perms.APO = { browse: true, admin: false };
+  // Self: identity comes from the context, so this works without admin.
+  const own = await call('saveLeaveBlock', { projectKey: 'APO', accountId: 'acc-dev-002', block: { start: '2027-03-30', end: '2027-04-02' } }, 'acc-dev-002');
+  assert.equal(own.ok, true);
+  // Someone else's leave: denied for a non-admin, even if the payload claims otherwise.
+  const other = await call('saveLeaveBlock', { projectKey: 'APO', accountId: 'acc-qa-001', block: { start: '2027-03-30', end: '2027-03-30' }, contextAccountId: 'acc-qa-001' }, 'acc-dev-002');
+  assert.match(other.error, /project admins/);
+  // Admin can.
+  perms.APO = { browse: true, admin: true };
+  const admin = await call('setLeaveDays', { projectKey: 'APO', accountId: 'acc-qa-001', changes: [{ date: '2027-03-23', value: 1 }] });
+  assert.equal(admin.ok, true);
+  assert.equal(store.get('avail-person:acc-qa-001').leave.length, 1);
+});
+
+test('leave can only be edited for members of the space being used', async () => {
+  reset();
+  await seedTeam();
+  perms.ZEN = { browse: true, admin: true };
+  const r = await call('saveLeaveBlock', { projectKey: 'ZEN', accountId: 'acc-qa-001', block: { start: '2027-03-30', end: '2027-03-30' } });
+  assert.match(r.error, /not on this team/);
+});
+
+test('leave entries have no reason field even if one is sent', async () => {
+  reset();
+  await seedTeam();
+  await call('saveLeaveBlock', { projectKey: 'APO', accountId: 'acc-qa-001', block: { start: '2027-03-30', end: '2027-03-31', reason: 'medical', note: 'x' } });
+  const block = store.get('avail-person:acc-qa-001').leave[0];
+  assert.deepEqual(Object.keys(block).sort(), ['end', 'endHalf', 'id', 'start', 'startHalf']);
+});
+
+test('grid availability shows QA gaps and the preview flags new gaps', async () => {
+  reset();
+  await seedTeam();
+  await call('setRoleMinimums', { projectKey: 'APO', minimums: { qa: 1 } });
+  const r = await call('getTeamAvailability', { projectKey: 'APO', start: '2027-03-22', end: '2027-04-02', baseSp: 40 });
+  // 22 Mar is a ZA holiday while the NSW dev works. Good Friday and Easter
+  // Monday are holidays for both, so nobody works and they aren't gaps.
+  assert.deepEqual(r.gaps.map(g => g.date), ['2027-03-22']);
+  const preview = await call('previewLeaveBlock', { projectKey: 'APO', accountId: 'acc-qa-001', block: { start: '2027-03-23', end: '2027-03-24' } });
+  assert.equal(preview.counted, 2);
+  assert.deepEqual(preview.newGaps.map(g => g.date), ['2027-03-23', '2027-03-24']);
+});
+
+test('cross-team cover is proposed until the coverer confirms', async () => {
+  reset();
+  await seedTeam();
+  perms.ZEN = { browse: true, admin: true };
+  await call('saveTeamMember', { projectKey: 'ZEN', accountId: 'acc-zqa-003', role: 'qa', region: 'US' });
+  perms.ZEN = { browse: true, admin: false };
+  const saved = await call('saveCover', { projectKey: 'APO', role: 'qa', start: '2027-03-22', coverAccountId: 'acc-zqa-003', fromProjectKey: 'ZEN' });
+  assert.equal(saved.cover.status, 'proposed');
+  // A ZEN non-admin who isn't the coverer can't accept.
+  const denied = await call('respondCover', { projectKey: 'ZEN', coveredProjectKey: 'APO', accountId: 'acc-zqa-003', coverId: saved.cover.id, accept: true }, 'acc-other-999');
+  assert.match(denied.error, /project admins/);
+  const ok = await call('respondCover', { projectKey: 'ZEN', coveredProjectKey: 'APO', accountId: 'acc-zqa-003', coverId: saved.cover.id, accept: true }, 'acc-zqa-003');
+  assert.equal(ok.ok, true);
+  assert.equal(store.get('avail-cover:APO')[0].status, 'confirmed');
+  const after = await call('getTeamAvailability', { projectKey: 'APO', start: '2027-03-22', end: '2027-03-22' });
+  assert.equal(after.gaps.length, 0);
+});
+
+test('cover candidates never include people from spaces the viewer cannot browse', async () => {
+  reset();
+  await seedTeam();
+  perms.SEC = { browse: true, admin: true };
+  await call('saveTeamMember', { projectKey: 'SEC', accountId: 'acc-sqa-004', role: 'qa', region: 'US' });
+  perms.SEC = { browse: false, admin: false };
+  const r = await call('getCoverCandidates', { projectKey: 'APO', role: 'qa', date: '2027-03-23' });
+  assert.equal(r.candidates.some(c => c.accountId === 'acc-sqa-004'), false);
+});
+
+test('holiday overrides need a Jira admin', async () => {
+  reset();
+  const denied = await call('setHolidayOverride', { region: 'AU-NSW', action: 'add', date: '2027-12-23', name: 'Shutdown' });
+  assert.match(denied.error, /Jira admins/);
+  jiraAdmin = true;
+  assert.equal((await call('setHolidayOverride', { region: 'AU-NSW', action: 'add', date: '2027-12-23', name: 'Shutdown' })).ok, true);
+  const cal = await call('getHolidayCalendar', { region: 'AU-NSW', year: 2027 });
+  assert.ok(cal.holidays.some(h => h.date === '2027-12-23' && h.source === 'admin'));
+});
+
+test('removing someone from their last team erases their record', async () => {
+  reset();
+  await seedTeam();
+  await call('removeTeamMember', { projectKey: 'APO', accountId: 'acc-qa-001' });
+  assert.equal(store.has('avail-person:acc-qa-001'), false);
+  assert.equal(store.get('avail-team:APO').members.length, 1);
+});
+
+test('weekly report sends account IDs only and erases closed accounts everywhere', async () => {
+  reset();
+  await seedTeam();
+  perms.ZEN = { browse: true, admin: true };
+  await call('saveTeamMember', { projectKey: 'ZEN', accountId: 'acc-qa-001', role: 'qa' });
+  await call('saveCover', { projectKey: 'APO', role: 'qa', start: '2027-03-22', coverAccountId: 'acc-dev-002' });
+  closedAccounts = new Set(['acc-qa-001', 'acc-dev-002']);
+  await R.personalDataReport();
+  assert.deepEqual(reported.map(a => Object.keys(a).sort().join()), ['accountId,updatedAt', 'accountId,updatedAt']);
+  assert.equal(store.has('avail-person:acc-qa-001'), false);
+  assert.equal(store.get('avail-team:APO').members.length, 0);
+  assert.equal(store.get('avail-team:ZEN').members.length, 0);
+  assert.equal(store.get('avail-cover:APO').length, 0);
+  assert.equal(store.get('avail-pdr-state').erased, 2);
+});
+
+test('errors from unexpected failures are generic to the client', async () => {
+  reset();
+  const orig = fakeKvs.get;
+  fakeKvs.get = async () => { throw new Error('internal detail: db host 10.0.0.1'); };
+  const origErr = console.error; console.error = () => {};
+  try {
+    const r = await call('getAvailabilityMeta', { projectKey: 'APO' });
+    assert.match(r.error, /Something went wrong \(ref [0-9a-f]{8}\)/);
+    assert.equal(r.error.includes('10.0.0.1'), false);
+  } finally {
+    fakeKvs.get = orig;
+    console.error = origErr;
+  }
+});
+
+test('capacity source fills only rows without an override', async () => {
+  reset();
+  await seedTeam();
+  const rows = [
+    { id: 1, startDate: '2027-03-22T00:00:00.000Z', endDate: '2027-04-02T00:00:00.000Z', capacitySp: null },
+    { id: 2, startDate: '2027-03-22T00:00:00.000Z', endDate: '2027-04-02T00:00:00.000Z', capacitySp: 33 },
+  ];
+  const off = await R.fillAvailabilityCapacity('APO', rows, { availabilityCapacitySource: 'manual', baseCapacitySp: 40 });
+  assert.equal(off, rows);
+  const on = await R.fillAvailabilityCapacity('APO', rows, { availabilityCapacitySource: 'availability', baseCapacitySp: 40 });
+  // QA: 3 ZA holidays (22, 26, 29 Mar); dev: 2 NSW holidays → 15 of 20 days.
+  assert.equal(on[0].capacitySp, 30);
+  assert.equal(on[0].capacityFromAvailability, true);
+  assert.equal(on[1].capacitySp, 33);
+});

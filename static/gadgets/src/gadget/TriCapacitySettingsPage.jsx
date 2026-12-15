@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { invoke, view } from '@forge/bridge';
 import { editStyles as S, Section } from './sprintConfigShared';
+import HolidayCalendarSettings from './HolidayCalendarSettings';
 import { statusStyle, portfolioBands } from './gadgetUtils';
 import PortfolioDefaultEditor from './PortfolioDefaultEditor';
 
@@ -445,6 +446,32 @@ export default function TriCapacitySettingsPage() {
             </div>
           </div>
         )}
+      </Section>
+
+      <div style={S.divider} />
+
+      <Section title="Team Availability: capacity source">
+        <select
+          value={settings.availabilityCapacitySource || 'manual'}
+          onChange={e => saveSettings({ availabilityCapacitySource: e.target.value })}
+          style={S.select}
+          disabled={boardType === 'kanban'}
+        >
+          <option value="manual">Base Capacity (or each sprint's override)</option>
+          <option value="availability">Suggested from team availability (or each sprint's override)</option>
+        </select>
+        <div style={S.hint}>
+          Scrum only. With “Suggested from team availability”, a sprint with no capacity override uses the capacity
+          suggested by the Team &amp; availability tab instead of Base Capacity — on the Capacity page, TRI Velocity,
+          TRI Release Capacity and Portfolio Planning. It needs people on the team; until then Base Capacity is used.
+          Kanban iterations always store their own capacity, so use the “Use” button next to the suggestion instead.
+        </div>
+      </Section>
+
+      <div style={S.divider} />
+
+      <Section title="Holiday calendars">
+        <HolidayCalendarSettings />
       </Section>
 
       <div style={S.divider} />

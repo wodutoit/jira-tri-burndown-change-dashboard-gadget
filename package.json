@@ -5,13 +5,17 @@
   "main": "src/index.js",
   "license": "MIT",
   "scripts": {
-    "test": "node --test src/returns.test.js src/portfolio.test.js src/portfolio.merge.test.js src/confluenceExport.test.js static/gadgets/src/gadget/portfolioModel.test.mjs",
+    "test": "node --test src/availability.test.js src/availabilityResolvers.test.js src/returns.test.js src/portfolio.test.js src/portfolio.merge.test.js src/confluenceExport.test.js static/gadgets/src/gadget/portfolioModel.test.mjs",
     "build-ui": "cd static/gadgets && npm run build",
+    "build-holidays": "node scripts/build-holidays.js",
     "deploy-dev": "npm run build-ui && forge deploy"
   },
   "dependencies": {
     "@forge/api": "^8.0.1",
     "@forge/kvs": "2.0.2",
     "@forge/resolver": "^2.0.0"
+  },
+  "devDependencies": {
+    "date-holidays": "3.39.2"
   }
 }

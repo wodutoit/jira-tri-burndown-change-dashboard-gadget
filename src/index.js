@@ -4,6 +4,7 @@ const { kvs } = require('@forge/kvs');
 const crypto = require('crypto');
 const { validateSnapshot, parseParentRef, baseTitle, timestampedTitle, isLogTitle, renderStorage } = require('./confluenceExport');
 const { computeReturnsData, isReturnIssue } = require('./returns');
+const availability = require('./availabilityResolvers');
 const { rollupForVersion, validateAllocation, aggregateActuals, buildCommittedSplit, aggregateCommittedSplits, summarizeNoEstimate, countNoEstimate, mergeSpaceDistributions, resolveEffectiveAllocation } = require('./portfolio');
 
 const resolver = new Resolver();
@@ -1271,7 +1272,7 @@ function computeVelocity(issueData, statusMapping, excludedStatuses) {
 const VELOCITY_SPRINT_CAP = 10;
 
 resolver.define('getVelocityData', async ({ payload }) => {
-  const { spaces } = payload ?? {};
+  const { spaces, utcOffsetMinutes } = payload ?? {};
   if (!Array.isArray(spaces) || spaces.length === 0) return { spaces: [], error: 'No spaces configured.' };
 
   // null/''/undefined mean "not set" (a cleared capacity override is stored as
@@ -1307,11 +1308,16 @@ resolver.define('getVelocityData', async ({ payload }) => {
         const { sprints, error: sprintErr } = await fetchClosedSprintsForBoard(projectKey, VELOCITY_SPRINT_CAP);
         if (sprintErr) { results.push({ projectKey, name, sprints: [], error: sprintErr }); continue; }
         const overrides = await getCapacityRows(projectKey);
+        // Team Availability's "capacity source" can fill sprints with no override.
+        const filled = await availability.fillAvailabilityCapacity(projectKey, sprints.map(s => ({
+          id: s.id, startDate: s.startDate, endDate: s.endDate, capacitySp: overrides[s.id]?.capacitySp ?? null,
+        })), settings, utcOffsetMinutes);
+        const capById = new Map(filled.map(r => [r.id, r.capacitySp]));
         periods = sprints.map(s => {
           const row = overrides[s.id] || {};
           return {
             id: s.id, name: s.name, startDate: s.startDate, endDate: actualSprintEnd(s) || s.endDate,
-            capacity: numOr(row.capacitySp, settings.baseCapacitySp),
+            capacity: numOr(capById.get(s.id), settings.baseCapacitySp),
             committed: numOr(row.committedSp, 0),
             velocity: numOr(row.velocitySp, 0),
           };
@@ -1466,6 +1472,9 @@ const CAPACITY_SETTINGS_DEFAULTS = {
   excludedDoneStatuses: [],
   releaseMappingEnabled: false,
   releaseThresholdPct: 70,
+  // Team Availability (Scrum): 'availability' makes sprints with no capacity
+  // override use the suggested capacity instead of Base Capacity, everywhere.
+  availabilityCapacitySource: 'manual',
   // Portfolio Planning (Scrum only, requires Release Mapping). Warn/critical
   // are relative to a category's own target (a 20% target with warn=10 is
   // green at 18-22%); minTolerancePp is a floor in percentage points so small
@@ -1547,6 +1556,7 @@ resolver.define('setCapacitySettings', async ({ payload }) => {
       : [],
     releaseMappingEnabled: !!settings.releaseMappingEnabled,
     releaseThresholdPct: Math.min(100, Math.max(0, Number(settings.releaseThresholdPct) || 70)),
+    availabilityCapacitySource: settings.availabilityCapacitySource === 'availability' ? 'availability' : 'manual',
     portfolioPlanningEnabled: !!settings.portfolioPlanningEnabled,
     portfolioFieldId: typeof settings.portfolioFieldId === 'string' ? settings.portfolioFieldId.trim() : '',
     portfolioWarnPct: Math.min(100, Math.max(0, finiteOr(settings.portfolioWarnPct, CAPACITY_SETTINGS_DEFAULTS.portfolioWarnPct))),
@@ -1986,12 +1996,15 @@ async function fetchMappedScrumSprints(board, projectKey) {
   ]);
   const overrides = await getCapacityRows(projectKey);
   const tag = (list, state) => list.map(s => ({
-    id: s.id, state, releaseId: overrides[s.id]?.releaseId ?? null, capacitySp: overrides[s.id]?.capacitySp ?? null,
+    id: s.id, state, startDate: s.startDate, endDate: s.endDate,
+    releaseId: overrides[s.id]?.releaseId ?? null, capacitySp: overrides[s.id]?.capacitySp ?? null,
     committedSp: overrides[s.id]?.committedSp ?? null, committedSplit: overrides[s.id]?.committedSplit ?? null,
     // The no-estimate list the portfolio's count is read from (see countNoEstimate).
     committedNoEstimate: overrides[s.id]?.committedNoEstimate ?? null,
   }));
-  return [...tag(active, 'active'), ...tag(future, 'future'), ...tag(closed, 'closed')];
+  const all = [...tag(active, 'active'), ...tag(future, 'future'), ...tag(closed, 'closed')];
+  // Team Availability's "capacity source" can fill rows with no override.
+  return availability.fillAvailabilityCapacity(projectKey, all, await getCapacitySettingsFor(projectKey));
 }
 
 // Gate + fetch shared by every Portfolio read (Capacity page and gadget): the
@@ -2342,13 +2355,13 @@ function pickAutoVersion(versions, todayISO) {
 // project's release rollups are computed from — factored out so a caller
 // that needs MANY releases for the SAME project (getReleaseRoadmapRollup)
 // fetches this once, not once per release.
-async function fetchReleaseMappedRows(projectKey) {
+async function fetchReleaseMappedRows(projectKey, { utcOffsetMinutes } = {}) {
   const { board, error: boardErr } = await getBoardForProject(projectKey);
   if (boardErr) return { error: boardErr };
   const boardType = await resolveBoardType(board);
 
   if (boardType === 'kanban') {
-    return { rows: await getIterations(projectKey) };
+    return { rows: await getIterations(projectKey), boardType };
   }
   const [active, future, closed] = await Promise.all([
     fetchSprintsByState(board.id, 'active', 10),
@@ -2356,7 +2369,14 @@ async function fetchReleaseMappedRows(projectKey) {
     fetchSprintsByState(board.id, 'closed', 'all'),
   ]);
   const overrides = await getCapacityRows(projectKey);
-  return { rows: [...active, ...future, ...closed].map(s => ({ id: s.id, ...(overrides[s.id] || {}) })) };
+  const stateOf = new Map([...active.map(s => [s.id, 'active']), ...future.map(s => [s.id, 'future']), ...closed.map(s => [s.id, 'closed'])]);
+  const rows = [...active, ...future, ...closed].map(s => ({
+    id: s.id, name: s.name, startDate: s.startDate, endDate: s.endDate, state: stateOf.get(s.id),
+    capacitySp: null, ...(overrides[s.id] || {}),
+  }));
+  // Team Availability's "capacity source" can fill rows with no override.
+  const filled = await availability.fillAvailabilityCapacity(projectKey, rows, await getCapacitySettingsFor(projectKey), utcOffsetMinutes);
+  return { rows: filled, boardType };
 }
 
 // Names for the Release dropdown: every unreleased release, always, plus only
@@ -2385,7 +2405,7 @@ function selectReleaseNames(versions, previousCount, keepName) {
 // per-space rule, so different bars can legitimately show different
 // release names in that mode.
 resolver.define('getReleaseCapacityRollup', async ({ payload }) => {
-  const { spaces, releaseName, todayISO, previousReleaseCount } = payload ?? {};
+  const { spaces, releaseName, todayISO, previousReleaseCount, utcOffsetMinutes } = payload ?? {};
   if (!Array.isArray(spaces) || spaces.length === 0) return { results: [], error: 'No spaces configured.' };
 
   const results = [];
@@ -2416,7 +2436,7 @@ resolver.define('getReleaseCapacityRollup', async ({ payload }) => {
         continue;
       }
 
-      const { rows, error: rowsErr } = await fetchReleaseMappedRows(projectKey);
+      const { rows, error: rowsErr } = await fetchReleaseMappedRows(projectKey, { utcOffsetMinutes });
       if (rowsErr) { results.push({ projectKey, name, error: rowsErr }); continue; }
 
       results.push({
@@ -2454,7 +2474,7 @@ function buildReleaseRoadmap(versions, anchorVersion, releaseCount) {
 // roadmap across several releases, reusing the same row fetch for all of
 // them (same project, so board/rows only need fetching once).
 resolver.define('getReleaseRoadmapRollup', async ({ payload }) => {
-  const { projectKey, releaseName, releaseCount, todayISO } = payload ?? {};
+  const { projectKey, releaseName, releaseCount, todayISO, utcOffsetMinutes } = payload ?? {};
   if (!projectKey) return { results: [], error: 'No project key.' };
   try {
     const settings = await getCapacitySettingsFor(projectKey);
@@ -2474,7 +2494,7 @@ resolver.define('getReleaseRoadmapRollup', async ({ payload }) => {
     if (!anchorVersion) return { results: [], releaseNames, error: 'No matching release.' };
 
     const roadmap = buildReleaseRoadmap(versions, anchorVersion, Math.max(1, Number(releaseCount) || 4));
-    const { rows, error: rowsErr } = await fetchReleaseMappedRows(projectKey);
+    const { rows, error: rowsErr } = await fetchReleaseMappedRows(projectKey, { utcOffsetMinutes });
     if (rowsErr) return { results: [], releaseNames, error: rowsErr };
 
     const results = roadmap.map(v => ({
@@ -3600,4 +3620,12 @@ resolver.define('getKanbanBurnupData', async ({ payload }) => {
   return { data, fromCache };
 });
 
+// Team Availability resolvers (availabilityResolvers.js). The helpers passed in
+// are function declarations above, so they're hoisted and safe to hand over here.
+availability.register(resolver, {
+  getCapacitySettingsFor, getSpaceName, fetchProjectVersions, pickAutoVersion, fetchReleaseMappedRows,
+});
+
 exports.handler = resolver.getDefinitions();
+// Weekly scheduled trigger: leave retention + Atlassian personal data reporting.
+exports.personalDataReport = availability.personalDataReport;

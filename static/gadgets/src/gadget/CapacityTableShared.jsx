@@ -76,7 +76,7 @@ export function HideClosedToggle({ checked, onChange, label }) {
 // chip + Edit button for Scrum, an editable status <select> + Edit/Delete for
 // Kanban) without this component needing to know which.
 export function CapacityTableRow({
-  name, dateRangeText, baseCapacitySp,
+  name, dateRangeText, baseCapacitySp, capacityFallback, availabilitySlot,
   capacitySp, committedSp, velocitySp, committedManual = false, velocityManual = false,
   velocityEditable, committedLoading, velocityLoading,
   onCapacityChange, onCommittedChange, onGetCommitted, onVelocityChange, onGetVelocity,
@@ -89,8 +89,9 @@ export function CapacityTableRow({
         <div style={{ fontSize: 11, color: 'var(--text-subtlest)' }}>{dateRangeText}</div>
       </td>
       <td style={S.td}>
-        <InlineNumberField value={capacitySp} fallback={baseCapacitySp} onCommit={onCapacityChange} />
+        <InlineNumberField value={capacitySp} fallback={capacityFallback ?? baseCapacitySp} onCommit={onCapacityChange} />
       </td>
+      {availabilitySlot !== undefined && <td style={S.td}>{availabilitySlot}</td>}
       <td style={S.td}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <InlineNumberField value={committedSp} fallback={0} manual={committedManual} onCommit={onCommittedChange} />
