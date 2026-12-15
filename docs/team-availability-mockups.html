@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Team availability planning</title>
+<meta name="claude:search" content="Design spec with interactive mockups for a team availability feature in a Jira capacity planning app. Readers click and drag on a people-by-days sprint grid to mark leave, switch to a release heatmap or team roster, and read requirements, data model, privacy rules and phasing. Looks like a product requirements document with embedded Jira-style UI mockups and a cross-team dashboard gadget.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design spec read by the team, then built from
+   IDEA a product requirements doc whose mockups are the real Jira tab, live
+   PICTURE the Team & availability sprint grid, clickable, at the top
+   COLOUR deep green band, white page, lime-white and coral accents; mockups use the app's own Atlassian tokens
+   TYPE Inter Tight 700 for headings, Inter for text; mockups use the Jira system stack
+   LAYOUT laptop: green title band, mockup overlapping it full width, then sections with text beside graphics; phone: stacked, mockups scroll sideways inside their frame */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1613);--ink:light-dark(#10211c,#e2ebe7);--sub:light-dark(#4a5a55,#9fb1aa);--rule:light-dark(#dfe6e3,#24332e);
+--green:#00463c;--lime:#e6f5c8;--coral:light-dark(#d8432c,#ff8a76);--tint:light-dark(#f2f8ee,#14211c);
+--m-surface:light-dark(#fff,#22272B);--m-sunken:light-dark(#F7F8F9,#1D2125);--m-hover:light-dark(#F1F2F4,#2C333A);--m-text:light-dark(#172B4D,#C7D1DB);--m-subtle:light-dark(#44546F,#9FADBC);--m-subtlest:light-dark(#626F86,#7A8994);--m-border:light-dark(#DFE1E6,#3B4350);--m-brand:light-dark(#0C66E4,#4C9AFF);
+--ok:#4BCE97;--ok-bg:light-dark(#DCFFF1,#164B35);--ok-text:light-dark(#216E4E,#7EE2B8);
+--filling:#F5A623;--fill-bg:light-dark(#FFF7D6,#4A3A11);--fill-text:light-dark(#974F0C,#F5CD47);
+--over:light-dark(#E34935,#F87168);--over-bg:light-dark(#FFECEB,#5D1F1A);--over-text:light-dark(#AE2E24,#FF9C8F);
+--info-bg:light-dark(#E9F2FF,#1C2B41);--info-text:light-dark(#0055CC,#85B8FF);--info-border:light-dark(#A6C5F7,#2E5A9E)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+h3{font-size:19px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.hero{background:var(--green);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 44px);padding-bottom:120px}
+.hero p{color:var(--lime);font-size:18px;max-width:62ch;margin-top:14px}
+.hero .draft{display:inline-block;background:var(--lime);color:var(--green);font-weight:600;font-size:13px;border-radius:4px;padding:2px 8px;margin-bottom:16px}
+.lift{margin-top:-100px;padding-top:0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.cols-wide{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.cols-side{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:820px){.cols,.cols3,.cols-wide{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:980px){.cols-side{grid-template-columns:minmax(0,1fr)}}
+.sec{border-top:1px solid var(--rule)}
+.tint{background:var(--tint)}
+.lead{font-size:18px}
+ul.tight{margin:0 0 12px;padding-left:20px}ul.tight li{margin:4px 0}
+.callout{border-left:4px solid var(--coral);padding:10px 14px;background:color-mix(in srgb,var(--coral) 8%,transparent);border-radius:0 6px 6px 0;margin:12px 0}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px;margin-top:18px}
+.key div{border-top:3px solid var(--green);padding-top:10px}
+:root[data-theme=dark] .key div{border-color:var(--lime)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .key div{border-color:var(--lime)}}
+.key b{display:block;font-family:"Inter Tight";font-size:18px;margin-bottom:4px}
+.scroll{overflow-x:auto}
+table.req{border-collapse:collapse;width:100%;font-size:15px}
+.req th,.req td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+.req th{font-size:13px;color:var(--sub);font-weight:600}
+.req td:first-child{white-space:nowrap;font-weight:600}
+.req tr.grp td{font-family:"Inter Tight";font-weight:700;padding-top:18px;border-bottom:2px solid var(--ink)}
+.pri{font-size:12px;font-weight:600;border-radius:3px;padding:1px 6px;white-space:nowrap}
+.must{background:var(--green);color:#fff}.should{background:var(--lime);color:var(--green)}.could{background:var(--rule);color:var(--ink)}
+code{font-size:.9em;background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.formula{font-family:"Inter Tight";font-size:clamp(18px,2.2vw,22px);background:var(--tint);border-radius:8px;padding:16px 18px;margin:8px 0 14px}
+.phase{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-radius:8px;overflow:hidden}
+.phase div{padding:16px;background:var(--tint);border-right:2px solid var(--bg)}
+.phase div:first-child{background:var(--green);color:#fff}
+.phase b{font-family:"Inter Tight";font-size:18px;display:block;margin-bottom:6px}
+.phase ul{margin:0;padding-left:18px;font-size:14px}
+@media(max-width:820px){.phase{grid-template-columns:minmax(0,1fr)}.phase div{border-right:0;border-bottom:2px solid var(--bg)}}
+.cap{font-size:13px;color:var(--sub);margin-top:8px}
+
+/* ── Jira-style mockup frame ── */
+.mock{background:var(--m-surface);color:var(--m-text);border:1px solid var(--m-border);border-radius:10px;box-shadow:0 1px 1px rgba(9,30,66,.10),0 0 1px rgba(9,30,66,.13),0 14px 40px rgba(0,0,0,.14);font:14px/1.45 -apple-system,"Segoe UI",Roboto,Inter,sans-serif;overflow:hidden}
+.mock-top{display:flex;gap:18px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--m-border);font-size:13px;color:var(--m-subtle);flex-wrap:wrap}
+.mock-top .pt{display:flex;gap:16px;flex-wrap:wrap}
+.mock-top .pt span.on{color:var(--m-brand);font-weight:600;box-shadow:inset 0 -2px 0 var(--m-brand);padding-bottom:6px;margin-bottom:-11px}
+.mock-body{padding:16px}
+.mock h4{margin:0 0 10px;font-size:16px;color:var(--m-text)}
+.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--m-border);margin-bottom:14px;flex-wrap:wrap}
+.subtabs span{padding:6px 12px;font-weight:500;color:var(--m-subtle);border-bottom:2px solid transparent;margin-bottom:-1px}
+.subtabs span.on{color:var(--m-brand);border-color:var(--m-brand)}
+.subtabs span.new::after{content:"New";font-size:11px;font-weight:700;background:var(--info-bg);color:var(--info-text);border-radius:3px;padding:0 4px;margin-left:6px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--m-border);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:var(--m-surface);color:var(--m-text);font:inherit;padding:5px 12px;cursor:pointer;min-height:32px}
+.seg button+button{border-left:1px solid var(--m-border)}
+.seg button[aria-pressed=true]{background:var(--info-bg);color:var(--info-text);font-weight:600}
+.btn{border:1px solid var(--m-border);background:var(--m-surface);color:var(--m-text);font:inherit;border-radius:4px;padding:5px 12px;cursor:pointer;min-height:32px}
+.btn:hover{background:var(--m-hover)}
+.btn.pri{background:var(--m-brand);border-color:var(--m-brand);color:#fff}
+.btn:focus-visible,.seg button:focus-visible,.cell:focus-visible{outline:2px solid var(--m-brand);outline-offset:1px}
+.nav{display:flex;align-items:center;gap:6px}
+.nav b{font-size:15px;white-space:nowrap}
+.nav small{color:var(--m-subtlest);white-space:nowrap}
+.sp{flex:1}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--m-subtle);margin:4px 0 10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-3px;margin-right:5px;border:1px solid var(--m-border)}
+.gridwrap{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+@media(max-width:980px){.gridwrap{grid-template-columns:minmax(0,1fr)}}
+.gscroll{overflow-x:auto;border:1px solid var(--m-border);border-radius:6px}
+table.g{border-collapse:separate;border-spacing:0;font-size:12px;user-select:none;-webkit-user-select:none;width:100%}
+.g th{font-weight:600;color:var(--m-subtle);padding:6px 2px;text-align:center;background:var(--m-sunken);border-bottom:1px solid var(--m-border);white-space:nowrap}
+.g th.we{width:16px}
+.g td{padding:2px;border-bottom:1px solid var(--m-border)}
+.g td.who{padding:6px 10px;white-space:nowrap;text-align:left;min-width:170px}
+.g td.tot{padding:6px 10px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--m-subtle)}
+.g tr.foot td{background:var(--m-sunken);font-weight:600;color:var(--m-text)}
+.av{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-size:11px;font-weight:700;color:#fff;margin-right:8px;vertical-align:middle}
+.nm{display:inline-block;vertical-align:middle;line-height:1.25}
+.nm small{display:block;color:var(--m-subtlest);font-size:11px}
+.cell{height:34px;min-width:38px;border-radius:4px;display:grid;place-items:center;font-size:11px;font-weight:600;cursor:pointer;touch-action:none}
+.c-av{background:var(--ok-bg)}
+.c-off{background:var(--filling);color:#3b2500}
+.c-half{background:linear-gradient(135deg,var(--filling) 0 50%,var(--ok-bg) 50% 100%);color:#3b2500}
+.c-ph{background:var(--info-bg);color:var(--info-text);cursor:help;border:1px dashed var(--info-border)}
+.c-we{min-width:14px;background:repeating-linear-gradient(45deg,var(--m-sunken) 0 4px,var(--m-hover) 4px 8px);cursor:default}
+.c-nwd{background:var(--m-sunken);color:var(--m-subtlest);cursor:default}
+.c-out{background:transparent;color:var(--m-subtlest);cursor:default}
+.panel{border:1px solid var(--m-border);border-radius:6px;padding:14px;background:var(--m-sunken)}
+.panel .big{font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.panel dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:12px 0;font-size:13px}
+.panel dt{color:var(--m-subtle)}.panel dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.meter{height:8px;border-radius:4px;background:var(--m-border);overflow:hidden;margin-top:10px}
+.meter i{display:block;height:100%;background:var(--ok)}
+.sugg{border-top:1px solid var(--m-border);padding-top:12px;margin-top:4px}
+.sugg .n{font-size:22px;font-weight:700}
+.chip{display:inline-block;font-size:11px;font-weight:600;border-radius:3px;padding:1px 6px;white-space:nowrap}
+.ok{background:var(--ok-bg);color:var(--ok-text)}.warn{background:var(--fill-bg);color:var(--fill-text)}.bad{background:var(--over-bg);color:var(--over-text)}.inf{background:var(--info-bg);color:var(--info-text)}
+.hm{height:40px;min-width:92px;border-radius:4px;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+.t th{text-align:left;font-weight:600;color:var(--m-subtle);padding:8px;border-bottom:2px solid var(--m-border);white-space:nowrap}
+.t td{padding:8px;border-bottom:1px solid var(--m-border);vertical-align:middle}
+.t td.num,.t th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fld{border:1px solid var(--m-border);border-radius:4px;background:var(--m-surface);color:var(--m-text);font:inherit;font-size:14px;padding:5px 8px;min-height:32px}
+.days{display:inline-flex;gap:2px}.days span{width:22px;height:22px;border-radius:3px;display:grid;place-items:center;font-size:11px;background:var(--m-sunken);color:var(--m-subtlest)}.days span.on{background:var(--info-bg);color:var(--info-text);font-weight:700}
+.picker{position:relative;max-width:360px}
+.picker .menu{border:1px solid var(--m-border);border-radius:4px;background:var(--m-surface);box-shadow:0 8px 16px rgba(9,30,66,.15);margin-top:4px}
+.picker .menu div{padding:8px 10px;display:flex;align-items:center}
+.picker .menu div:first-child{background:var(--m-hover)}
+.note{font-size:12px;color:var(--m-subtlest);margin-top:8px}
+.rc{display:inline-block;font-size:10px;font-weight:700;border-radius:3px;padding:0 5px;vertical-align:1px;background:var(--m-hover);color:var(--m-subtle)}
+.rc-qa{background:light-dark(#F3F0FF,#2B2152);color:light-dark(#5E4DB2,#B8ACF6)}
+.c-cov{background:light-dark(#DFD8FD,#352C63);color:light-dark(#5E4DB2,#C9BFFF)}
+.c-gap{background:var(--over);color:#fff;font-weight:700}
+.c-okc{background:transparent;color:var(--m-subtle);cursor:default;border:1px solid var(--m-border)}
+.g tr.covrow td{background:light-dark(#FBFAFF,#1E1B2B)}
+table.rt{width:100%;border-collapse:collapse;font-size:13px}
+.rt th{font-size:11px;color:var(--m-subtlest);text-align:left;font-weight:600;padding:2px 0}
+.rt td{padding:4px 0;border-top:1px solid var(--m-border)}
+.rt .num{text-align:right}
+.warnbox{margin-top:10px;padding:8px 10px;border-radius:4px;background:var(--over-bg);color:var(--over-text);font-size:12px}
+.cands{display:grid;gap:6px;margin-top:10px}
+.cand{display:flex;align-items:center;gap:4px;border:1px solid var(--m-border);border-radius:6px;padding:8px 10px;cursor:pointer}
+.cand.dis{opacity:.6;cursor:not-allowed}
+.cand input{margin-right:6px}
+.gdot{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--over);color:#fff;font-size:11px;margin-left:6px;padding:0 4px}
+/* dialog */
+.scrim{position:fixed;inset:0;background:rgba(9,30,66,.54);display:grid;place-items:center;padding:16px;z-index:10}
+.dlg{background:var(--m-surface);color:var(--m-text);border-radius:8px;width:min(460px,100%);padding:20px;font:14px/1.45 -apple-system,"Segoe UI",Roboto,Inter,sans-serif;box-shadow:0 20px 40px rgba(0,0,0,.3)}
+.dlg h4{margin:0 0 14px;font-size:18px}
+.dlg label{display:block;font-size:12px;font-weight:600;color:var(--m-subtle);margin:10px 0 4px}
+.dlg .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dlg .chk{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--m-text);margin-top:6px}
+.dlg .count{margin-top:14px;padding:10px 12px;border-radius:4px;background:var(--info-bg);color:var(--info-text);font-size:13px}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+/* holidays settings */
+.hset{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px}
+@media(max-width:760px){.hset{grid-template-columns:minmax(0,1fr)}}
+.reg{border:1px solid var(--m-border);border-radius:6px;overflow:hidden;font-size:13px}
+.reg div{padding:7px 10px;border-bottom:1px solid var(--m-border);display:flex;justify-content:space-between}
+.reg div.c{font-weight:700;background:var(--m-sunken)}
+.reg div.s{padding-left:22px}
+.reg div.on{background:var(--info-bg);color:var(--info-text);font-weight:600}
+.reg div:last-child{border-bottom:0}
+s{color:var(--m-subtlest)}
+/* dashboard gadget */
+.tl{position:relative;min-width:660px}
+.tl .axis{position:relative;height:22px;font-size:11px;color:var(--m-subtlest);margin-left:110px}
+.tl .axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.tl .row{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;height:52px;border-top:1px solid var(--m-border)}
+.tl .row b{font-size:13px}.tl .row small{display:block;color:var(--m-subtlest);font-size:11px;font-weight:400}
+.tl .lane{position:relative;height:38px}
+.tl .blk{position:absolute;top:3px;bottom:3px;border-radius:4px;display:grid;place-items:center;font-size:12px;font-weight:700;border:2px solid var(--m-surface);overflow:hidden;white-space:nowrap}
+.tl .hol{position:absolute;top:22px;bottom:0;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--info-text) 16%,transparent) 0 2px,transparent 2px 6px);pointer-events:none}
+.tl .holl{position:absolute;bottom:-20px;font-size:11px;color:var(--info-text);white-space:nowrap;transform:translateX(-50%)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-bottom:14px}
+.kpis div{border:1px solid var(--m-border);border-radius:6px;padding:10px 12px}
+.kpis b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.kpis small{color:var(--m-subtle);font-size:12px}
+@media(max-width:600px){.req{font-size:14px}.req th,.req td{padding:6px 4px}.panel .big{font-size:28px}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <span class="draft">Design agreed, ready for Phase 1 · 15 Dec 2026 · [AI: Claude – requirements &amp; mockups]</span>
+    <h1>Team availability planning</h1>
+    <p>Record who is on each team, where they work and when they're away, once per person. Each sprint's capacity then starts from the real number of person-days available, not a flat story-point figure.</p>
+  </div>
+</header>
+
+<section class="band lift">
+  <div class="wrap">
+    <div class="mock" id="app">
+      <div class="mock-top"><b style="color:var(--m-text)">Apollo</b><div class="pt"><span>Summary</span><span>Board</span><span>Backlog</span><span>Reports</span><span class="on">Capacity</span></div></div>
+      <div class="mock-body">
+        <h4>Capacity</h4>
+        <div class="subtabs"><span>Sprints</span><span class="on new">Team &amp; availability</span></div>
+        <div class="bar">
+          <div class="seg" role="group" aria-label="View"><button id="v-sprint" aria-pressed="true">Sprint</button><button id="v-release" aria-pressed="false">Release</button><button id="v-people" aria-pressed="false">People</button></div>
+          <div class="nav" id="nav"></div>
+          <div class="sp"></div>
+          <button class="btn pri" id="addLeave">+ Add leave</button>
+        </div>
+        <div id="view"></div>
+      </div>
+    </div>
+    <p class="cap">Interactive mockup with sample people and sample holiday dates. Click a day to cycle away, half day and available; drag across a row to mark a block. Use the arrows to change sprint, or switch to Release and People.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap cols">
+    <div>
+      <h2>What changes</h2>
+      <p class="lead">Base Capacity stays as the number for a full team with nobody away. The new tab works out what share of that team is actually available in each sprint, and suggests a capacity from it.</p>
+      <p>Leave belongs to the person, not the team, so someone on two teams is entered once and shows up in both. Public holidays come from the person's region, so a Sydney developer and a Johannesburg tester on the same team lose different days at Easter.</p>
+      <p>The suggestion sits next to the existing Capacity value and never replaces it on its own. A user applies it with one click, the same rule the app already follows for every other calculated number.</p>
+    </div>
+    <div class="key">
+      <div><b>One record per person</b>Home region, working days and leave, shared by every team they're on.</div>
+      <div><b>Regional holidays built in</b>2027–2029 for AU states, NZ regions, USA, South Africa, Philippines and Fiji, correctable in app.</div>
+      <div><b>Suggested capacity</b>Base Capacity × the team's availability for that sprint or iteration.</div>
+      <div><b>Roles and coverage</b>Each member has a role. A role with a minimum, such as one QA, flags every day it isn't covered, and you can plan cover from a teammate or another team.</div>
+      <div><b>Three views</b>Sprint grid, release heatmap, and a cross-space dashboard gadget.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec tint">
+  <div class="wrap cols">
+    <div>
+      <h2>Capacity is base × availability</h2>
+      <p>For each person on the team, count their working days in the sprint, then take away public holidays in their region and their leave. Weight by how much of their time is on this team.</p>
+      <div class="formula">availability = Σ (allocation × days available) ÷ Σ (allocation × working days)<br>suggested capacity = Base Capacity × availability</div>
+      <ul class="tight">
+        <li><b>Working days</b> follow the person's pattern (Mon–Fri by default, Mon–Thu for a 4-day week) and their on-team dates.</li>
+        <li><b>Half days</b> count as 0.5.</li>
+        <li>A holiday or leave day on a day they don't work changes nothing.</li>
+        <li>Kanban iterations use their own start and end dates in exactly the same way.</li>
+      </ul>
+      <div class="callout"><b>Team size changes.</b> If the denominator used only today's roster, someone leaving would drop out of it and the suggestion would stay at Base Capacity. To avoid that, the app records the team's FTE when Base Capacity is set (Σ allocation × working days ÷ 5; 6.3 in the mockup). The suggestion then divides by that baseline FTE × the sprint's business days, so a leaver lowers it and a joiner raises it. The availability % shown on screen still uses the current roster.</div>
+      <p class="cap">Later option: once a few sprints of availability exist, the app can calculate velocity per available person-day and use that in place of Base Capacity. It's listed under phase 4, not part of the first build.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Worked example, Sprint 14 in the mockup</h3>
+      <div class="scroll"><table class="req" id="worked"></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec">
+  <div class="wrap">
+    <h2>Adding leave in one step</h2>
+    <div class="cols">
+      <div>
+        <p>Most leave is a block: a week off, or a run of days around a holiday. The dialog takes a start and end date, optional half days at either end, and shows straight away how many working days it really costs. Weekends, days the person doesn't work and public holidays inside the block are skipped.</p>
+        <p>Single days are quicker on the grid: click a cell to cycle away, half day and available, or drag along a row. Each change saves as it's made, and an undo toast appears for five seconds.</p>
+        <p>The dialog has no reason, leave type or notes field, on purpose. See Privacy and access below.</p>
+        <button class="btn pri" id="openDlg" style="font:600 15px Inter,sans-serif;padding:8px 16px">Open the Add leave dialog</button>
+      </div>
+      <div class="mock"><div class="mock-body" style="background:var(--m-sunken)">
+        <div class="dlg" style="box-shadow:none;margin:0 auto">
+          <h4>Add leave</h4>
+          <label>Person</label><div class="fld">Priya Nair · Australia | NSW</div>
+          <div class="row"><div><label>From</label><div class="fld">25 Mar 2027</div><span class="chk">☐ Starts at midday</span></div><div><label>To</label><div class="fld">2 Apr 2027</div><span class="chk">☑ Ends at midday</span></div></div>
+          <div class="count">Counts as <b>4.5 working days</b>. Skips 2 weekend days and 2 public holidays (Good Friday, Easter Monday).</div>
+          <div class="acts"><span class="btn">Cancel</span><span class="btn pri">Add leave</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec tint">
+  <div class="wrap cols">
+    <div>
+      <h2>Roles show where the bottleneck is</h2>
+      <p class="lead">Team availability can look fine overall while the only QA is out for three days. Work then piles up in test, so the team-wide number hides the real risk.</p>
+      <p>Each member gets a role on each team. A space can set a minimum for any role, for example “QA needs 1 per working day”. The sprint grid then adds a coverage row for that role. A day is a <b>gap</b> when the role falls below its minimum while anyone else on the team is working.</p>
+      <p>In the mockup, Lindiwe is Apollo's only QA and works from South Africa. In Sprint 14 she has Human Rights Day, Good Friday and Family Day off while the US developer is still working. That's three gap days, even though nobody took leave.</p>
+      <p>The same check works for any role. Apollo also needs <b>3 developers</b> a day, counting allocation and half days. Over Easter, regional holidays plus Priya's and Sera's overlapping leave leave only 1–2.5 developers on four days. Tom's leave in Sprint 15 overlaps Marco's for two more. Developer gaps show as “2/3” so you can see how short the day is.</p>
+      <button class="btn pri" id="jumpGap" style="font:600 15px Inter,sans-serif;padding:8px 16px">Show the gaps in Sprint 14</button>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Planning cover</h3>
+      <ul class="tight">
+        <li>Click a <b>Gap</b> cell to see who could cover that day. This includes teammates who list the role under “can cover” (Tom, a developer who can test) and people with that role on other teams (Kai, QA on Zenith).</li>
+        <li>Each candidate shows whether they're free that day. Leave and their own public holidays are taken into account, so Kai in Queensland can't cover Good Friday.</li>
+        <li>Cover from inside the team saves straight away. Cover from another team is a <b>proposal</b> until Kai or a Zenith admin confirms it, because it takes a day away from Zenith.</li>
+        <li>Confirmed cover counts toward the covered team and is subtracted from the coverer's own team, where it shows as “Covering Apollo”.</li>
+        <li>The Add leave dialog warns before saving if the leave would leave a role uncovered.</li>
+      </ul>
+      <h3>Effect on capacity</h3>
+      <p>Gaps don't change the suggested story points by default. They show as a warning next to it, and as a Gaps column on the Sprints tab. Decided: a bottleneck warns but doesn't lower the suggestion.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band sec">
+  <div class="wrap">
+    <h2>The Sprints tab gets a suggestion column</h2>
+    <p>The existing Capacity table gains Availability, Gaps and Suggested columns. Capacity still reads override, then Base Capacity, exactly as today. “Use” writes the suggestion as that row's override. A phase 2 setting lets a space use the suggestion automatically for rows with no override.</p>
+    <div class="mock"><div class="mock-body"><div class="scroll"><table class="t" id="capTable"></table></div></div></div>
+  </div>
+</section>
+
+<section class="band sec tint">
+  <div class="wrap">
+    <h2>Holidays: bundled, then correctable</h2>
+    <div class="cols">
+      <div>
+        <p>The app ships one holiday file covering 2027–2029. Each person's region decides which holidays apply to them. The file is regenerated and checked against official sources with each periodic deploy. There are no runtime calls to an outside holiday service, so the Marketplace listing can keep saying the app sends nothing off Atlassian's platform.</p>
+        <p>Some dates can't be known in advance, so overrides are a requirement and not an extra:</p>
+        <ul class="tight">
+          <li><b>Philippines:</b> Eid'l Fitr, Eid'l Adha and some special non-working days are set by presidential proclamation each year.</li>
+          <li><b>Fiji:</b> Diwali and the Prophet Mohammed's Birthday are gazetted annually.</li>
+          <li><b>Australia:</b> state days differ (Labour Day, King's Birthday, show days), as do substitute rules when a holiday falls on a weekend.</li>
+          <li><b>New Zealand:</b> regional anniversary days, and weekend holidays moved to Monday.</li>
+        </ul>
+        <p>Dates that are still estimates are flagged “estimated” in the data and in the UI until confirmed.</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Regions in the first dataset</h3>
+        <div class="scroll"><table class="req">
+          <tr><th>Country</th><th>Region choices</th></tr>
+          <tr><td>Australia</td><td>NSW, VIC, QLD, SA, WA, TAS, ACT, NT (national days included in each)</td></tr>
+          <tr><td>New Zealand</td><td>National, plus each regional anniversary area (Auckland, Wellington, Canterbury, Otago and others)</td></tr>
+          <tr><td>USA</td><td>Federal only (decided); company days are added as overrides</td></tr>
+          <tr><td>South Africa</td><td>National</td></tr>
+          <tr><td>Philippines</td><td>National: regular and special non-working days</td></tr>
+          <tr><td>Fiji</td><td>National</td></tr>
+        </table></div>
+        <h3>One record in the file</h3>
+<pre style="background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:12px;font-size:13px;overflow-x:auto;margin:0">{ "region": "AU-NSW", "date": "2027-03-26",
+  "name": "Good Friday", "observed": false,
+  "estimated": false, "source": "NSW Government",
+  "verified": "2027-01-10" }</pre>
+        <p class="cap">Region codes follow ISO 3166-2 (AU-NSW, NZ-WGN, US, ZA, PH, FJ). Dates are plain YYYY-MM-DD with no time zone.</p>
+      </div>
+    </div>
+    <h3>Settings page mockup: Holiday calendars</h3>
+    <div class="mock"><div class="mock-body">
+      <h4>Capacity Planning settings · Holiday calendars</h4>
+      <div class="hset">
+        <div class="reg">
+          <div class="c">Australia<span>8</span></div><div class="s on">New South Wales<span>12</span></div><div class="s">Victoria<span>13</span></div><div class="s">Queensland<span>12</span></div><div class="s">+ 5 more</div>
+          <div class="c">New Zealand<span>17</span></div><div class="c">USA (Federal)<span>11</span></div><div class="c">South Africa<span>12</span></div><div class="c">Philippines<span>18</span></div><div class="c">Fiji<span>11</span></div>
+        </div>
+        <div>
+          <div class="bar"><div class="seg"><button aria-pressed="true">2027</button><button aria-pressed="false">2028</button><button aria-pressed="false">2029</button></div><div class="sp"></div><span class="btn">+ Add holiday</span></div>
+          <div class="scroll"><table class="t">
+            <tr><th>Date</th><th>Holiday</th><th>Source</th><th></th></tr>
+            <tr><td>Fri 1 Jan</td><td>New Year's Day</td><td><span class="chip inf">Bundled</span></td><td><span class="btn">Hide</span></td></tr>
+            <tr><td>Tue 26 Jan</td><td>Australia Day</td><td><span class="chip inf">Bundled</span></td><td><span class="btn">Hide</span></td></tr>
+            <tr><td>Fri 26 Mar</td><td>Good Friday</td><td><span class="chip inf">Bundled</span></td><td><span class="btn">Hide</span></td></tr>
+            <tr><td>Mon 29 Mar</td><td>Easter Monday</td><td><span class="chip inf">Bundled</span></td><td><span class="btn">Hide</span></td></tr>
+            <tr><td><s>Sun 25 Apr</s></td><td><s>Anzac Day</s> <span class="chip warn">Weekend, no substitute in NSW</span></td><td><span class="chip inf">Bundled</span></td><td></td></tr>
+            <tr><td>Thu 23 Dec</td><td>Office shutdown</td><td><span class="chip ok">Added by admin</span></td><td><span class="btn">Edit</span></td></tr>
+          </table></div>
+          <p class="note">Data version holidays-2027.1, covers 2027–2029. Changes here apply site-wide to everyone in this region. Team-only days such as an offsite go under “Custom days for this space”.</p>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<section class="band sec">
+  <div class="wrap">
+    <h2>Dashboard: availability across spaces for a release</h2>
+    <div class="cols cols-wide">
+      <div class="mock"><div class="mock-body" id="gadget"></div></div>
+      <div>
+        <p>A new gadget, <b>TRI Team Availability</b>, follows TRI Release Filter. Like TRI Release Capacity, it matches releases across spaces by name. Each space's sprints or iterations sit on one shared date axis, so team schedules that don't line up still read correctly, and holiday clusters such as Easter are easy to spot.</p>
+        <p>Dashboards are often shared more widely than projects, so the gadget shows totals and percentages only. A viewer who can browse a space can expand it to see names and days.</p>
+        <p class="cap">Sample data. Apollo's numbers come from the mockup above, so marking leave there changes this chart.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec tint">
+  <div class="wrap">
+    <h2>Requirements</h2>
+    <div class="scroll"><table class="req" id="reqs"></table></div>
+  </div>
+</section>
+
+<section class="band sec">
+  <div class="wrap cols">
+    <div>
+      <h2>Privacy and access</h2>
+      <p>This is the first feature that stores data about named people. Leave dates tied to an account ID are personal data, so the rules below are must-haves for phase 1.</p>
+      <div class="callout"><b>Standards note.</b> The DMSi Standards lookups for data handling and for access control returned the Data Backup and Retention standard and the AI Data Protection standard. Neither covers personal data stored by an app feature. This section applies <b>industry best practice, no DMSi standard yet</b>: GDPR Article 5 (data minimisation and storage limitation), OWASP ASVS v4 V4 (access control) and V8 (data protection), and Atlassian's Forge user-privacy guidelines.</div>
+      <h3>Store as little as possible</h3>
+      <ul class="tight">
+        <li>Store the Atlassian <b>account ID only</b>. Names and avatars are looked up when a page loads, never saved.</li>
+        <li>No leave reason, type or free text. “Away” and “half day” are the only values, because a reason field is where sick or medical details would end up.</li>
+        <li>Leave older than the retention period (default 18 months) is deleted automatically.</li>
+        <li>Use Forge storage only. Atlassian says project and entity properties must not hold personal data.</li>
+      </ul>
+      <h3>Atlassian personal data reporting</h3>
+      <ul class="tight">
+        <li>Add the <code>report:personal-data</code> scope and a weekly scheduled trigger that reports stored account IDs to <code>/app/report-accounts/</code>: up to 90 per call, honouring <code>Cycle-Period</code> and <code>Retry-After</code>.</li>
+        <li>Erase every record for a <b>closed</b> account. For an <b>updated</b> account, nothing is cached to refresh.</li>
+        <li>Never store the placeholder ID <code>unknown</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Who can do what</h3>
+      <div class="scroll"><table class="req">
+        <tr><th>Action</th><th>Who</th></tr>
+        <tr><td>View roster and leave for a space</td><td>Anyone with Browse Projects on that space</td></tr>
+        <tr><td>Add or remove people, set region and allocation</td><td>Project admins of that space</td></tr>
+        <tr><td>Add or edit leave</td><td>The person themselves, or a project admin of any space they're on</td></tr>
+        <tr><td>Site-wide holiday corrections</td><td>Jira admins</td></tr>
+        <tr><td>Custom days for one space</td><td>Project admins of that space</td></tr>
+        <tr><td>Set roles and role minimums</td><td>Project admins of that space</td></tr>
+        <tr><td>Plan cover</td><td>Project admins of the covered space. Cross-team cover needs confirmation from the coverer or a project admin of their space. Candidates come only from spaces the viewer can browse.</td></tr>
+        <tr><td>Dashboard names and days</td><td>Only for spaces the viewer can browse; everyone else sees totals</td></tr>
+      </table></div>
+      <ul class="tight" style="margin-top:12px">
+        <li>Every check runs in the resolver. Hiding a button in the UI is only a convenience.</li>
+        <li>“The person themselves” comes from the resolver's own context account ID, never from a value the browser sends.</li>
+        <li>Validate all input: YYYY-MM-DD dates, ranges of at most 366 days, region codes from the allowlist, allocation 0–100, and account ID format.</li>
+        <li><code>PRIVACY.md</code> currently says the app stores no user-identifying information. That becomes false and needs rewriting before release, along with the Marketplace guidelines checklist.</li>
+      </ul>
+      <p class="cap">Review tier: the authorization checks are Tier 1 (access control) and need Security Champion or Security Architect approval before merge. The new scopes, scheduled trigger and manifest changes are Tier 2.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band sec tint">
+  <div class="wrap">
+    <h2>How it's built</h2>
+    <div class="cols">
+      <div>
+        <h3 style="margin-top:0">Storage (<code>@forge/kvs</code>)</h3>
+        <div class="scroll"><table class="req">
+          <tr><th>Key</th><th>Holds</th></tr>
+          <tr><td><code>avail-person:{accountId}</code></td><td>Region, working days, “can cover” roles, leave blocks <code>{start, end, startHalf, endHalf}</code>, <code>updatedAt</code></td></tr>
+          <tr><td><code>avail-team:{projectKey}</code></td><td>Members: <code>{accountId, role, allocationPct, from, to}</code>, role minimums, baseline FTE</td></tr>
+          <tr><td><code>avail-cover:{projectKey}</code></td><td>Cover entries: <code>{role, start, end, coverAccountId, fromProjectKey, status: proposed|confirmed}</code></td></tr>
+          <tr><td><code>avail-roles</code></td><td>Site role list (id, name)</td></tr>
+          <tr><td><code>avail-holiday-overrides:{region}</code></td><td>Admin-added and hidden dates, site-wide</td></tr>
+          <tr><td><code>avail-custom-days:{projectKey}</code></td><td>Non-working days for one space</td></tr>
+          <tr><td><code>avail-pdr-state</code></td><td>Reporting progress, so an interrupted run resumes</td></tr>
+        </table></div>
+        <p class="cap">Leave is stored as blocks rather than one entry per day, so a two-week holiday is a single record. All dates are date-only strings, and all date maths reuses <code>getBusinessDays</code> and <code>addDaysToISODate</code>. Bugs #2, #3 and #8 in PROJECT-CONTEXT all came from local time making a round trip through UTC.</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Code and manifest</h3>
+        <ul class="tight">
+          <li><b>New pure module</b> <code>src/availability.js</code>, unit-tested like <code>portfolio.js</code>: working days, holidays per region, per-period availability and the factor.</li>
+          <li><b>One shared effective-capacity resolver</b> (override → suggestion if enabled → base), so TRI Velocity, Release Capacity, Portfolio and the Confluence export can never disagree.</li>
+          <li><b>Resolvers:</b> roster CRUD, user search, leave CRUD, availability for a date range, holiday regions and overrides, and a cross-space release rollup for the gadget.</li>
+          <li><b>UI:</b> <code>TriCapacityPage.jsx</code> gets a sub-tab bar for the first time (Sprints, Team &amp; availability). The holiday calendar goes on <code>TriCapacitySettingsPage.jsx</code>.</li>
+          <li><b>Holiday file</b> <code>src/holidays/holidays-2027-2029.json</code>, under 150 KB. It's compiled by hand from official government holiday pages (no third-party holiday package, which avoids share-alike licensing), with sources listed alongside the file.</li>
+          <li><b>Manifest:</b> a user-read scope (<code>read:jira-user</code>, or granular <code>read:user:jira</code> + <code>read:avatar:jira</code>; confirm against the user-search endpoint), <code>report:personal-data</code>, a weekly <code>scheduledTrigger</code>, and in phase 3 the new gadget.</li>
+          <li><b>Deploy:</b> new scopes mean <code>forge deploy --approve MAJOR_VERSION_RULE</code>, then <code>forge install --upgrade</code> with a re-consent prompt on each site.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec">
+  <div class="wrap">
+    <h2>Phasing</h2>
+    <div class="phase">
+      <div><b>1 · Foundation</b><ul><li>People tab, regions, allocation</li><li>Leave grid and dialog</li><li>Holiday file and overrides</li><li>Sprint and iteration view</li><li>Roles, minimums, gap detection, same-team cover</li><li>Suggested and Gaps columns on Sprints tab</li><li>Personal data reporting, privacy docs</li></ul></div>
+      <div><b>2 · Release</b><ul><li>Release heatmap view</li><li>Cross-team cover with confirmation</li><li>“Use availability” capacity source setting</li><li>Availability summary in the Confluence export</li></ul></div>
+      <div><b>3 · Dashboard</b><ul><li>TRI Team Availability gadget</li><li>Release Filter support</li><li>Per-space drill-down with permission check</li></ul></div>
+      <div><b>4 · Later</b><ul><li>Velocity per person-day calibration</li><li>Test load per QA day, from the Test phase mapping</li><li>“My availability” self-service page</li><li>2030+ holiday data</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sec tint">
+  <div class="wrap">
+    <h2>Decisions</h2>
+    <p>Confirmed 15 December 2026: Phase 1 uses the recommended option in every row. The alternatives are kept for reference.</p>
+    <div class="scroll"><table class="req">
+      <tr><th>Decision</th><th>Decided</th><th>Not chosen</th></tr>
+      <tr><td>US holidays</td><td>Federal only. Most US companies set their own list, so admins add company days as overrides.</td><td>All 50 states as regions</td></tr>
+      <tr><td>Who edits others' leave</td><td>Project admins, plus self-service</td><td>Anyone on the team</td></tr>
+      <tr><td>Holiday override scope</td><td>Site-wide per region, plus per-space custom days</td><td>Per space only</td></tr>
+      <tr><td>Capacity formula</td><td>Base Capacity × availability</td><td>Story points per person-day</td></tr>
+      <tr><td>Baseline for the suggestion</td><td>Record team FTE when Base Capacity is set, so the suggestion scales with joiners and leavers</td><td>Current roster only (suggestion ignores team size changes)</td></tr>
+      <tr><td>Bottleneck and suggested capacity</td><td>Warn only; the number stays Base × availability</td><td>Lower the suggestion by the scarcest role's availability</td></tr>
+      <tr><td>Cross-team cover</td><td>Proposed until the coverer or their space admin confirms</td><td>Saved straight away by the requesting admin</td></tr>
+      <tr><td>Where role lives</td><td>Per team membership, with “can cover” roles on the person</td><td>One role per person across all teams</td></tr>
+      <tr><td>Names on the dashboard</td><td>Totals only, with drill-down for project members</td><td>Always show names</td></tr>
+      <tr><td>Leave retention</td><td>18 months, then deleted</td><td>Keep for the life of the space</td></tr>
+      <tr><td>Editor audit trail</td><td>Store <code>updatedAt</code> only</td><td>Also store <code>updatedBy</code> account ID (more personal data to report)</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<div id="dlgHost" hidden></div>
+
+<script>
+{
+const D=s=>{const[a,b,c]=s.split('-').map(Number);return Date.UTC(a,b-1,c)};
+const iso=t=>new Date(t).toISOString().slice(0,10);
+const range=(a,b)=>{const o=[];for(let t=D(a);t<=D(b);t+=864e5)o.push(iso(t));return o};
+const dow=s=>new Date(D(s)).getUTCDay();
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmt=s=>{const[,m,d]=s.split('-').map(Number);return d+' '+MN[m-1]};
+const BASE=40;
+const SPRINTS=[
+ {name:'Sprint 13',start:'2027-03-08',end:'2027-03-19',cap:null,committed:41,velocity:38,state:'Closed'},
+ {name:'Sprint 14',start:'2027-03-22',end:'2027-04-02',cap:null,committed:39,velocity:null,state:'Active'},
+ {name:'Sprint 15',start:'2027-04-05',end:'2027-04-16',cap:null,committed:22,velocity:null,state:'Future'},
+ {name:'Sprint 16',start:'2027-04-19',end:'2027-04-30',cap:36,committed:0,velocity:null,state:'Future'}];
+const HOL={
+ 'AU-NSW':{'2027-03-26':'Good Friday','2027-03-29':'Easter Monday'},
+ 'AU-VIC':{'2027-03-08':'Labour Day','2027-03-26':'Good Friday','2027-03-29':'Easter Monday'},
+ 'AU-QLD':{'2027-03-26':'Good Friday','2027-03-29':'Easter Monday'},
+ 'NZ-WGN':{'2027-03-26':'Good Friday','2027-03-29':'Easter Monday','2027-04-26':'Anzac Day (observed)'},
+ 'US':{},
+ 'ZA':{'2027-03-22':'Human Rights Day (observed)','2027-03-26':'Good Friday','2027-03-29':'Family Day','2027-04-27':'Freedom Day'},
+ 'PH':{'2027-03-10':"Eid'l Fitr (estimated)",'2027-03-25':'Maundy Thursday','2027-03-26':'Good Friday','2027-04-09':'Day of Valor'},
+ 'FJ':{'2027-03-26':'Good Friday','2027-03-29':'Easter Monday'}};
+const RN={'AU-NSW':'Australia | NSW','AU-VIC':'Australia | VIC','AU-QLD':'Australia | QLD','NZ-WGN':'New Zealand | Wellington','US':'USA | Federal','ZA':'South Africa','PH':'Philippines','FJ':'Fiji'};
+const ROLES={qa:'QA',dev:'Developer',ba:'Business analyst'};
+const MIN={qa:1,dev:3};
+const PEOPLE=[
+ {id:'ld',name:'Lindiwe Dlamini',region:'ZA',alloc:100,days:[1,2,3,4,5],col:'#216E4E',role:'qa',also:[]},
+ {id:'pn',name:'Priya Nair',region:'AU-NSW',alloc:100,days:[1,2,3,4,5],col:'#0C66E4',role:'dev',also:[]},
+ {id:'bc',name:'Ben Carter',region:'AU-VIC',alloc:50,days:[1,2,3,4,5],col:'#8270DB',role:'dev',also:[]},
+ {id:'tb',name:'Tom Becker',region:'US',alloc:100,days:[1,2,3,4,5],col:'#1D9AAA',role:'dev',also:['qa']},
+ {id:'mr',name:'Marco Reyes',region:'PH',alloc:100,days:[1,2,3,4,5],col:'#AE2E24',role:'dev',also:[]},
+ {id:'sv',name:'Sera Vakaloloma',region:'FJ',alloc:100,days:[1,2,3,4,5],col:'#44546F',role:'dev',also:[]},
+ {id:'aw',name:'Aroha Wiremu',region:'NZ-WGN',alloc:100,days:[1,2,3,4],col:'#974F0C',role:'ba',also:['qa']}];
+const EXT=[{id:'kt',name:'Kai Thompson',team:'Zenith',region:'AU-QLD',days:[1,2,3,4,5],col:'#B8336A',role:'qa',leave:{'2027-04-27':1}},
+ {id:'nf',name:'Noah Fisher',team:'Zenith',region:'US',days:[1,2,3,4,5],col:'#5E4DB2',role:'dev',leave:{'2027-03-31':1}}];
+const leave={pn:{},bc:{'2027-03-23':1},tb:{'2027-03-24':.5,'2027-04-14':1,'2027-04-15':1},ld:{'2027-04-20':1,'2027-04-21':1},mr:{},aw:{},sv:{'2027-03-11':.5,'2027-03-31':1,'2027-04-01':1}};
+['2027-03-30','2027-03-31','2027-04-01','2027-04-02'].forEach(d=>leave.pn[d]=1);
+range('2027-04-12','2027-04-16').forEach(d=>leave.mr[d]=1);
+const cover={'2027-04-20':{qa:'kt'},'2027-04-21':{qa:'kt'}};
+const ini=n=>n.split(' ').map(w=>w[0]).join('');
+const who=id=>PEOPLE.find(p=>p.id===id)||EXT.find(p=>p.id===id);
+const coverer=(p,d)=>{const c=cover[d];if(!c)return null;const r=Object.keys(c).find(k=>c[k]===p.id);return r||null};
+const baseState=(p,d,lv)=>{const w=dow(d);if(!p.days.includes(w))return(w===0||w===6)?'we':'nwd';if(HOL[p.region][d])return'ph';const l=lv[d];return l===1?'off':l===.5?'half':'av'};
+const state=(p,d)=>{const s=baseState(p,d,leave[p.id]);return s==='av'&&coverer(p,d)?'cov':s};
+const extState=(p,d)=>baseState(p,d,p.leave);
+function pstat(p,sp){let max=0,hol=0,lv=0;range(sp.start,sp.end).forEach(d=>{const s=state(p,d);if(s==='we'||s==='nwd')return;max++;if(s==='ph')hol++;else if(s==='off')lv++;else if(s==='half')lv+=.5});return{max,hol,lv,avail:max-hol-lv}}
+function tstat(sp){let M=0,A=0,H=0,L=0;PEOPLE.forEach(p=>{const s=pstat(p,sp),a=p.alloc/100;M+=s.max*a;A+=s.avail*a;H+=s.hol*a;L+=s.lv*a});
+ range(sp.start,sp.end).forEach(d=>{const c=cover[d];if(c)Object.values(c).forEach(id=>{if(!PEOPLE.some(p=>p.id===id))A+=1})});
+ return{M,A,H,L,f:M?Math.min(1,A/M):0}}
+function cov(role,d){const w=dow(d);if(w===0||w===6)return null;let n=0;
+ PEOPLE.forEach(p=>{if(p.role!==role)return;const s=state(p,d),a=p.alloc/100;if(s==='av')n+=a;else if(s==='half')n+=a/2});
+ const by=cover[d]?.[role]||null;if(by)n+=1;
+ const work=PEOPLE.some(p=>['av','half','cov'].includes(state(p,d)));
+ return{n,by,work,gap:work&&n<(MIN[role]||0)}}
+const gapList=sp=>{const rs=rstat(sp);return Object.keys(MIN).filter(r=>rs[r].gaps).map(r=>({r,g:rs[r].gaps}))};
+const short={qa:'QA',dev:'Dev',ba:'BA'};
+function rstat(sp){const out={};Object.keys(ROLES).forEach(r=>out[r]={M:0,A:0,gaps:0,n:0});const ds=range(sp.start,sp.end);
+ PEOPLE.forEach(p=>{const o=out[p.role],a=p.alloc/100;o.n++;ds.forEach(d=>{const s=state(p,d);if(s==='we'||s==='nwd')return;o.M+=a;if(s==='av')o.A+=a;else if(s==='half')o.A+=a/2})});
+ ds.forEach(d=>{const c=cover[d];if(c)Object.keys(c).forEach(r=>out[r].A+=1)});
+ Object.keys(MIN).forEach(r=>ds.forEach(d=>{const c=cov(r,d);if(c&&c.gap)out[r].gaps++}));return out}
+const gapsIn=sp=>Object.keys(MIN).reduce((a,r)=>a+rstat(sp)[r].gaps,0);
+const pct=x=>Math.round(x*100)+'%';
+const n1=x=>(Math.round(x*10)/10).toString();
+const tone=f=>f>=.9?'ok':f>=.75?'warn':'bad';
+const toneBg=f=>f>=.9?'var(--ok-bg)':f>=.75?'var(--fill-bg)':'var(--over-bg)';
+const toneTx=f=>f>=.9?'var(--ok-text)':f>=.75?'var(--fill-text)':'var(--over-text)';
+let view='sprint',si=1;
+const $=id=>document.getElementById(id);
+const roleLine=p=>ROLES[p.role]+(p.also.length?' · can cover '+p.also.map(r=>ROLES[r]).join(', '):'');
+const person=p=>`<span class="av" style="background:${p.col}">${ini(p.name)}</span><span class="nm">${p.name} <span class="rc rc-${p.role}">${ROLES[p.role]}</span><small>${RN[p.region]}${p.alloc<100?' · '+p.alloc+'%':''}${p.days.length<5?' · Mon–Thu':''}${p.also.length?' · can cover '+p.also.map(r=>ROLES[r]).join(', '):''}</small></span>`;
+
+function renderNav(){
+ const n=$('nav');
+ if(view==='sprint'){const s=SPRINTS[si];n.innerHTML=`<button class="btn" id="prev" aria-label="Previous sprint" ${si?'':'disabled'}>◀</button><b>${s.name}</b><small>${fmt(s.start)} – ${fmt(s.end)} 2027 · ${s.state}</small><button class="btn" id="next" aria-label="Next sprint" ${si<SPRINTS.length-1?'':'disabled'}>▶</button>`;
+  $('prev').onclick=()=>{if(si>0){si--;render()}};$('next').onclick=()=>{if(si<SPRINTS.length-1){si++;render()}}}
+ else if(view==='release')n.innerHTML=`<select class="fld" aria-label="Release"><option>R27.2 · releases 30 Apr 2027</option></select>`;
+ else n.innerHTML=`<small>${PEOPLE.length} people · team allocation ${n1(PEOPLE.reduce((a,p)=>a+p.alloc/100,0))} FTE</small>`;
+}
+function renderSprint(){
+ const sp=SPRINTS[si],ds=range(sp.start,sp.end),t=tstat(sp),rs=rstat(sp);
+ let h=`<div class="legend"><span><i class="c-av"></i>Available</span><span><i class="c-off"></i>Away</span><span><i class="c-half"></i>Half day</span><span><i class="c-ph"></i>Public holiday (by region)</span><span><i class="c-cov"></i>Covering another role</span><span><i class="c-gap"></i>Coverage gap</span></div><div class="gridwrap"><div class="gscroll"><table class="g"><thead><tr><th style="text-align:left;padding-left:10px">Person</th>`;
+ ds.forEach(d=>{const w=dow(d);h+=(w===0||w===6)?`<th class="we"></th>`:`<th>${DN[w]}<br>${Number(d.slice(8))}</th>`});
+ h+=`<th style="text-align:right;padding-right:10px">Days</th></tr></thead><tbody>`;
+ PEOPLE.forEach(p=>{const s=pstat(p,sp);h+=`<tr><td class="who">${person(p)}</td>`;
+  ds.forEach(d=>{const st=state(p,d);const cr=st==='cov'?coverer(p,d):null;const lab=st==='ph'?'Hol':st==='off'?'Away':st==='half'?'½':st==='nwd'?'–':st==='cov'?ROLES[cr]:'';const tip=st==='ph'?HOL[p.region][d]:st==='cov'?`Covering ${ROLES[cr]}`:'';
+   h+=`<td><div class="cell c-${st}" data-p="${p.id}" data-d="${d}" ${['av','off','half'].includes(st)?'tabindex="0" role="button"':''} ${tip?`title="${tip}"`:''} aria-label="${p.name} ${d} ${st}">${lab}</div></td>`});
+  h+=`<td class="tot">${n1(s.avail)} / ${s.max}</td></tr>`});
+ Object.keys(MIN).forEach(r=>{h+=`<tr class="covrow"><td class="who"><b>${ROLES[r]} coverage</b><small style="display:block;color:var(--m-subtlest);font-size:11px">needs ${MIN[r]} per working day</small></td>`;
+  ds.forEach(d=>{const c=cov(r,d);if(!c){h+=`<td><div class="cell c-we"></div></td>`;return}
+   if(c.gap)h+=`<td><div class="cell c-gap" data-cover="${r}" data-d="${d}" tabindex="0" role="button" title="${n1(c.n)} of ${MIN[r]} ${ROLES[r]} available. Click to plan cover.">${MIN[r]>1?n1(c.n)+'/'+MIN[r]:'Gap'}</div></td>`;
+   else if(c.by){const x=who(c.by);h+=`<td><div class="cell c-cov" data-cover="${r}" data-d="${d}" tabindex="0" role="button" title="Covered by ${x.name}${x.team?' ('+x.team+')':''}">${ini(x.name)}</div></td>`}
+   else h+=`<td><div class="cell c-okc" title="${n1(c.n)} ${ROLES[r]} available">${c.work||c.n?n1(c.n):'–'}</div></td>`});
+  h+=`<td class="tot">${rs[r].gaps?`<span class="chip bad">${rs[r].gaps} gap${rs[r].gaps>1?'s':''}</span>`:'<span class="chip ok">covered</span>'}</td></tr>`});
+ h+=`<tr class="foot"><td class="who">Team (allocation-weighted)</td><td colspan="${ds.length}"></td><td class="tot">${n1(t.A)} / ${n1(t.M)}</td></tr></tbody></table></div>`;
+ const sug=Math.round(BASE*t.f),cur=sp.cap??BASE;
+ let roles=`<table class="rt"><tr><th>Role</th><th class="num">Avail.</th><th class="num">Gaps</th></tr>`;
+ Object.keys(ROLES).forEach(r=>{const o=rs[r];if(!o.n)return;const f=o.M?Math.min(1,o.A/o.M):0;roles+=`<tr><td>${ROLES[r]} <span style="color:var(--m-subtlest)">×${o.n}</span></td><td class="num"><span class="chip ${tone(f)}">${pct(f)}</span></td><td class="num">${MIN[r]?(o.gaps?`<span class="chip bad">${o.gaps}</span>`:'0'):'—'}</td></tr>`});
+ roles+=`</table>`;
+ const gl=gapList(sp);
+ h+=`<div class="panel"><div style="font-size:12px;color:var(--m-subtle);font-weight:600">Team availability</div><div class="big">${pct(t.f)}</div><div class="meter"><i style="width:${t.f*100}%;background:var(--${t.f>=.9?'ok':t.f>=.75?'filling':'over'})"></i></div>
+ <dl><dt>Person-days available</dt><dd>${n1(t.A)}</dd><dt>Full-team person-days</dt><dd>${n1(t.M)}</dd><dt>Lost to leave</dt><dd>${n1(t.L)}</dd><dt>Lost to public holidays</dt><dd>${n1(t.H)}</dd></dl>
+ <div class="sugg"><div style="font-size:12px;color:var(--m-subtle);margin-bottom:6px">By role</div>${roles}${gl.length?`<div class="warnbox"><b>Bottleneck${gl.length>1?'s':''}:</b> ${gl.map(x=>`${ROLES[x.r]} below ${MIN[x.r]} on ${x.g} day${x.g>1?'s':''}`).join('; ')}. Click a red cell to plan cover.</div>`:''}</div>
+ <div class="sugg"><div style="font-size:12px;color:var(--m-subtle)">Suggested capacity</div><div class="n">${sug} SP</div><div style="font-size:12px;color:var(--m-subtle);margin:2px 0 10px">${BASE} SP base × ${pct(t.f)} · current capacity ${cur} SP${sp.cap!=null?' (override)':' (base)'}</div><button class="btn" id="useSug" ${sug===cur?'disabled':''}>Use ${sug} SP as capacity</button></div></div></div>`;
+ return h;
+}
+function renderRelease(){
+ let h=`<div class="legend"><span><i style="background:var(--ok-bg)"></i>90% or more</span><span><i style="background:var(--fill-bg)"></i>75–89%</span><span><i style="background:var(--over-bg)"></i>Under 75%</span></div><div class="gscroll"><table class="g"><thead><tr><th style="text-align:left;padding-left:10px">Person</th>`;
+ SPRINTS.forEach(s=>h+=`<th>${s.name}<br><span style="font-weight:400">${fmt(s.start)}</span></th>`);
+ h+=`<th style="text-align:right;padding-right:10px">Release</th></tr></thead><tbody>`;
+ PEOPLE.forEach(p=>{let A=0,M=0;h+=`<tr><td class="who">${person(p)}</td>`;SPRINTS.forEach(s=>{const x=pstat(p,s),f=x.max?x.avail/x.max:0;A+=x.avail;M+=x.max;h+=`<td><div class="hm" style="background:${toneBg(f)};color:${toneTx(f)}">${n1(x.avail)}/${x.max}</div></td>`});h+=`<td class="tot">${pct(A/M)}</td></tr>`});
+ Object.keys(MIN).forEach(r=>{let G=0;h+=`<tr class="covrow"><td class="who"><b>${ROLES[r]} gap days</b></td>`;SPRINTS.forEach(s=>{const g=rstat(s)[r].gaps;G+=g;h+=`<td style="text-align:center">${g?`<span class="chip bad">${g} gap${g>1?'s':''}</span>`:'<span class="chip ok">0</span>'}</td>`});h+=`<td class="tot">${G}</td></tr>`});
+ let TA=0,TM=0,sug=0,cap=0;h+=`<tr class="foot"><td class="who">Team availability</td>`;
+ SPRINTS.forEach(s=>{const t=tstat(s);TA+=t.A;TM+=t.M;sug+=Math.round(BASE*t.f);cap+=s.cap??BASE;h+=`<td><div class="hm" style="background:${toneBg(t.f)};color:${toneTx(t.f)}">${pct(t.f)}</div></td>`});
+ h+=`<td class="tot">${pct(TA/TM)}</td></tr><tr class="foot"><td class="who">Suggested / capacity (SP)</td>`;
+ SPRINTS.forEach(s=>{const t=tstat(s);h+=`<td style="text-align:center;font-variant-numeric:tabular-nums">${Math.round(BASE*t.f)} / ${s.cap??BASE}</td>`});
+ h+=`<td class="tot">${sug} / ${cap}</td></tr></tbody></table></div><p class="note">Release R27.2 has 4 mapped sprints. On this release, availability suggests ${sug} SP against ${cap} SP of planned capacity (${cap-sug>0?cap-sug+' SP short':'no shortfall'}). Release view needs Release Mapping turned on.</p>`;
+ return h;
+}
+function renderPeople(){
+ let h=`<div class="cols-side"><div class="gscroll"><table class="t"><tr><th>Person</th><th>Role on this team</th><th>Can cover</th><th>Home region</th><th>Works</th><th class="num">On this team</th><th></th></tr>`;
+ PEOPLE.forEach(p=>{h+=`<tr><td style="white-space:nowrap"><span class="av" style="background:${p.col}">${ini(p.name)}</span>${p.name}</td><td><select class="fld" aria-label="Role for ${p.name}">${Object.keys(ROLES).map(r=>`<option ${r===p.role?'selected':''}>${ROLES[r]}</option>`).join('')}</select></td><td style="white-space:nowrap">${p.also.length?p.also.map(r=>`<span class="rc rc-${r}">${ROLES[r]}</span>`).join(' '):'<span style="color:var(--m-subtlest)">—</span>'}</td><td><select class="fld" aria-label="Region for ${p.name}">${Object.keys(RN).map(r=>`<option ${r===p.region?'selected':''}>${RN[r]}</option>`).join('')}</select></td><td><span class="days">${['M','T','W','T','F'].map((x,i)=>`<span class="${p.days.includes(i+1)?'on':''}">${x}</span>`).join('')}</span></td><td class="num"><input class="fld" style="width:64px;text-align:right" value="${p.alloc}" aria-label="Allocation for ${p.name}"> %</td><td><span class="btn">Leave…</span></td></tr>`});
+ h+=`</table><div class="note" style="padding:0 8px 8px">Coverage rules for this space: <b>QA ≥ 1</b> and <b>Developer ≥ 3</b> per working day, counting allocation and half days. Business analyst has no minimum, so it's shown but never flagged. <span class="btn" style="min-height:24px;padding:0 8px">Edit rules</span></div></div><div class="panel"><b>Add a person</b><div class="picker" style="margin-top:8px"><input class="fld" style="width:100%" value="kai" aria-label="Search Jira users"><div class="menu"><div><span class="av" style="background:#B8336A">KT</span>Kai Thompson</div><div><span class="av" style="background:#8270DB">KM</span>Kaia Morgan</div></div></div>
+ <label style="display:block;font-size:12px;font-weight:600;color:var(--m-subtle);margin:12px 0 4px">Role on this team</label><select class="fld" style="width:100%"><option>QA</option></select>
+ <label style="display:block;font-size:12px;font-weight:600;color:var(--m-subtle);margin:12px 0 4px">Home region</label><select class="fld" style="width:100%"><option>Australia | QLD</option></select>
+ <p class="note">Searches Jira users. Only the account ID is saved; name and avatar are looked up each time. Region, working days and “can cover” roles belong to the person and are shared with every team they're on. Role and allocation are per team.</p><button class="btn pri">Add to team</button></div></div>`;
+ return h;
+}
+function render(){
+ ['sprint','release','people'].forEach(v=>$('v-'+v).setAttribute('aria-pressed',v===view));
+ renderNav();
+ $('view').innerHTML=view==='sprint'?renderSprint():view==='release'?renderRelease():renderPeople();
+ if(view==='sprint'){const b=$('useSug');if(b)b.onclick=()=>{SPRINTS[si].cap=Math.round(BASE*tstat(SPRINTS[si]).f);render()}}
+ renderWorked();renderCap();renderGadget();
+}
+['sprint','release','people'].forEach(v=>$('v-'+v).onclick=()=>{view=v;render()});
+let paint=null;
+const next=(v)=>v===undefined||v===0?1:v===1?.5:0;
+function apply(el){if(!el||!el.classList.contains('cell'))return;const p=el.dataset.p,d=el.dataset.d;if(!p||paint.p!==p)return;const st=state(PEOPLE.find(x=>x.id===p),d);if(!['av','off','half'].includes(st))return;if(paint.v)leave[p][d]=paint.v;else delete leave[p][d];el.className='cell c-'+(paint.v===1?'off':paint.v===.5?'half':'av');el.textContent=paint.v===1?'Away':paint.v===.5?'½':''}
+$('view').addEventListener('pointerdown',e=>{const el=e.target.closest('.cell');if(!el||!el.dataset.p)return;const st=state(PEOPLE.find(x=>x.id===el.dataset.p),el.dataset.d);if(!['av','off','half'].includes(st))return;e.preventDefault();paint={p:el.dataset.p,v:next(leave[el.dataset.p][el.dataset.d])};apply(el)});
+document.addEventListener('pointermove',e=>{if(paint)apply(document.elementFromPoint(e.clientX,e.clientY))});
+document.addEventListener('pointerup',()=>{if(paint){paint=null;render()}});
+$('view').addEventListener('click',e=>{const el=e.target.closest('[data-cover]');if(el)coverDialog(el.dataset.cover,el.dataset.d)});
+$('view').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const cv=e.target.closest('[data-cover]');if(cv){e.preventDefault();coverDialog(cv.dataset.cover,cv.dataset.d);return}
+ const el=e.target.closest('.cell');if(el&&el.dataset.p){e.preventDefault();const p=el.dataset.p,d=el.dataset.d;paint={p,v:next(leave[p][d])};apply(el);paint=null;render();const f=document.querySelector(`.cell[data-p="${p}"][data-d="${d}"]`);if(f)f.focus()}});
+
+function renderWorked(){
+ const sp=SPRINTS[1];let h=`<tr><th>Person</th><th>Working days</th><th>Holidays</th><th>Leave</th><th>× allocation</th></tr>`;
+ PEOPLE.forEach(p=>{const s=pstat(p,sp);h+=`<tr><td>${p.name}</td><td>${s.max}</td><td>${s.hol}</td><td>${n1(s.lv)}</td><td>${n1(s.avail*p.alloc/100)} of ${n1(s.max*p.alloc/100)}</td></tr>`});
+ const t=tstat(sp);h+=`<tr class="grp"><td colspan="4">Availability ${n1(t.A)} ÷ ${n1(t.M)} = ${pct(t.f)}</td><td>${BASE} × ${pct(t.f)} = ${Math.round(BASE*t.f)} SP</td></tr>`;
+ $('worked').innerHTML=h;
+}
+function renderCap(){
+ let h=`<tr><th>Sprint</th><th>Dates</th><th>State</th><th>Release</th><th class="num">Availability</th><th class="num">Gaps</th><th class="num">Capacity</th><th class="num">Suggested</th><th class="num">Committed</th><th class="num">Velocity</th></tr>`;
+ SPRINTS.forEach((s,i)=>{const t=tstat(s),g=gapsIn(s),sug=Math.round(BASE*t.f),cap=s.cap??BASE;h+=`<tr><td style="white-space:nowrap"><b>${s.name}</b></td><td style="white-space:nowrap">${fmt(s.start)} – ${fmt(s.end)}</td><td>${s.state}</td><td>R27.2</td><td class="num"><span class="chip ${tone(t.f)}">${pct(t.f)}</span></td><td class="num" style="white-space:nowrap">${g?gapList(s).map(x=>`<span class="chip bad" title="Working days with ${ROLES[x.r]} below minimum">${short[x.r]} ${x.g}</span>`).join(' '):'—'}</td><td class="num">${cap}${s.cap!=null?' <span class="chip inf">override</span>':''}</td><td class="num">${sug} ${sug!==cap?`<button class="btn" data-use="${i}" style="min-height:26px;padding:1px 8px">Use</button>`:''}</td><td class="num">${s.committed}</td><td class="num">${s.velocity??'—'}</td></tr>`});
+ $('capTable').innerHTML=h;
+ $('capTable').querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{const s=SPRINTS[+b.dataset.use];s.cap=Math.round(BASE*tstat(s).f);render()});
+}
+function renderGadget(){
+ const W0=D('2027-03-08'),W1=D('2027-04-30')+864e5,span=W1-W0,x=s=>Math.max(0,Math.min(100,(D(s)-W0)/span*100));
+ const ap=SPRINTS.map(s=>{const t=tstat(s);return{name:s.name.replace('Sprint ','S'),start:s.start,end:s.end,f:t.f,M:t.M,A:t.A,g:gapsIn(s)}});
+ const mk=(name,start,end,pc,M,g)=>({name,start,end,f:pc/100,M,A:M*pc/100,g:g||0});
+ const spaces=[{n:'Apollo',k:'Scrum · 7 people · 1 QA',b:ap},
+  {n:'Zenith',k:'Scrum · 6 people · 2 QA',b:[mk('S21','2027-03-15','2027-03-26',88,60),mk('S22','2027-03-29','2027-04-09',69,60,3),mk('S23','2027-04-12','2027-04-23',93,60)]},
+  {n:'Atlas',k:'Kanban · 5 people · 1 QA',b:[mk('It 7','2027-03-08','2027-03-26',94,75),mk('It 8','2027-03-29','2027-04-16',78,75,2),mk('It 9','2027-04-19','2027-05-07',90,75)]}];
+ let A=0,M=0,G=0,low=[],gl=[];spaces.forEach(sp=>sp.b.forEach(b=>{A+=b.A;M+=b.M;G+=b.g;low.push({s:sp.n,...b});if(b.g)gl.push(`${sp.n} ${b.name}: ${b.g}`)}));low.sort((a,b)=>a.f-b.f);
+ let h=`<div class="bar" style="margin-bottom:8px"><b style="font-size:15px">TRI Team Availability</b><div class="sp"></div><select class="fld" aria-label="Release"><option>R27.2 (from Release Filter)</option></select></div>
+ <div class="kpis"><div><small>Release availability</small><b>${pct(A/M)}</b></div><div><small>Person-days lost</small><b>${n1(M-A)}</b></div><div><small>Coverage gap days</small><b style="color:${G?'var(--over-text)':'inherit'}">${G}</b></div><div><small>Lowest point</small><b style="font-size:17px">${low[0].s} ${low[0].name} · ${pct(low[0].f)}</b></div></div>
+ <div class="scroll"><div class="tl"><div class="axis">`;
+ ['2027-03-08','2027-03-22','2027-04-05','2027-04-19'].forEach(d=>h+=`<span style="left:${x(d)}%">${fmt(d)}</span>`);
+ h+=`</div>`;
+ spaces.forEach(sp=>{h+=`<div class="row"><div><b>${sp.n}<small>${sp.k}</small></b></div><div class="lane">`;sp.b.forEach(b=>{const l=x(b.start),r=x(iso(D(b.end)+864e5));h+=`<div class="blk" title="${sp.n} ${b.name}: ${pct(b.f)}${b.g?`, ${b.g} coverage gap days`:''}" style="left:${l}%;width:${r-l}%;background:${toneBg(b.f)};color:${toneTx(b.f)}">${b.name} · ${pct(b.f)}${b.g?`<span class="gdot">${b.g}</span>`:''}</div>`});h+=`</div></div>`});
+ const el=x('2027-03-25'),er=x('2027-03-30');
+ h+=`<div class="hol" style="left:calc(110px + (100% - 110px)*${el/100});width:calc((100% - 110px)*${(er-el)/100})"></div><div class="holl" style="left:calc(110px + (100% - 110px)*${(el+er)/200})">Easter, 25–29 Mar</div></div></div><p class="note" style="margin-top:28px">Red badges count working days where any role is below its minimum (QA, developers or others each space sets).${gl.length?'Gaps: '+gl.join(', ')+'.':''} Lowest availability: ${low.slice(0,2).map(b=>`${b.s} ${b.name} ${pct(b.f)}`).join(', ')}. Names stay hidden unless you can browse that space.</p>`;
+ $('gadget').innerHTML=h;
+}
+const R=[
+['People and teams'],
+['P-1','Add people to a space\'s team with a Jira user picker. Store the account ID only.','must',1],
+['P-2','Each person has one home region (country plus optional state or area, e.g. Australia | NSW), shared by every team they\'re on.','must',1],
+['P-3','Allocation % per team (default 100) for people split across teams.','must',1],
+['P-4','Working-day pattern per person (default Mon–Fri) for part-time staff.','should',1],
+['P-5','On-team from and to dates, so joiners and leavers only count while on the team.','should',1],
+['P-6','Removing someone from their last team deletes their person record and leave.','must',1],
+['Roles and coverage'],
+['R-1','Each team member has a role on that team (from a site list: Developer, QA, Business analyst, Designer, Tech lead; admins can add more). The role is set per team, so someone can be QA on one team and a developer on another.','must',1],
+['R-2','Each person can list extra roles they can cover (e.g. a developer who can test). Stored on the person, so it applies on every team.','should',1],
+['R-3','Per space, any role can have a minimum headcount per working day (default: QA needs 1; the mockup also sets Developer ≥ 3). Headcount counts allocation % and half days. Roles with no minimum are shown but never flagged.','must',1],
+['R-4','The sprint grid shows a coverage row for each role with a minimum. A day is a gap when that role falls below the minimum on a day the team is working.','must',1],
+['R-5','Sprint and iteration summaries show availability by role and the number of gap days, and name the bottleneck role. The Sprints table shows a gaps column.','must',1],
+['R-6','Clicking a gap lets the user plan cover: a teammate with that role in “can cover”, or someone with that role on another team. Candidates are listed with their availability that day; unavailable people can\'t be chosen.','must',1],
+['R-7','Cover from the same team is saved straight away. Cover from another team is “proposed” until the coverer or a project admin of their space confirms it.','should',2],
+['R-8','A confirmed cover moves that person\'s time for those days: it counts in the covered team and is subtracted from their own team, and shows as “Covering Apollo” there.','must',2],
+['R-9','Release view and the dashboard gadget show gap days per role, per sprint and per space.','must',2],
+['R-10','A user can be notified of new gaps (e.g. when leave is added that leaves QA uncovered) through a banner on the Capacity page. Email or Slack alerts are out of scope.','could',2],
+['Leave'],
+['L-1','Add a block of leave from one date to another in one action. Weekends, non-working days and holidays inside the block don\'t count, and the dialog shows the real day count before saving. It also warns if the leave creates a coverage gap.','must',1],
+['L-2','Half days: a single half day, or at the start or end of a block.','must',1],
+['L-3','In the sprint grid, click a day to cycle away, half day and available. Drag along a row to mark a range. Keyboard: Enter or Space on a focused day.','must',1],
+['L-4','Leave is entered once per person and shows in every team they belong to.','must',1],
+['L-5','No reason, leave type or free-text note is stored with leave.','must',1],
+['L-6','Edit or delete a block from the grid or from the person\'s leave list. Undo for 5 seconds after a grid change.','must',1],
+['L-7','Leave older than the retention period (default 18 months) is deleted automatically.','should',1],
+['Holidays'],
+['H-1','Bundled public holidays for 2027–2029: Australia (8 states and territories), New Zealand (national plus regional anniversary days), USA (federal), South Africa, Philippines, Fiji.','must',1],
+['H-2','Each holiday has region, date, name, an observed/substitute flag and an estimated flag for dates awaiting proclamation.','must',1],
+['H-3','Jira admins can add, hide or rename holidays per region, site-wide, without waiting for a deploy.','must',1],
+['H-4','Per-space custom non-working days (shutdowns, offsites) apply to everyone on that team.','should',1],
+['H-5','Settings show the installed data version and years covered, and warn when fewer than 12 months remain.','should',1],
+['Views'],
+['V-1','Sprint view: people × days for one sprint, previous/next navigation, opens on the active sprint.','must',1],
+['V-2','Summary per sprint: person-days available and maximum, lost to leave, lost to holidays, availability %, availability by role.','must',1],
+['V-3','Kanban spaces use iterations wherever sprints appear.','must',1],
+['V-4','Release view: people × the release\'s mapped sprints, with team availability and gap days per sprint and release totals. Needs Release Mapping.','must',2],
+['Capacity'],
+['C-1','Suggested capacity = Base Capacity × availability, shown beside each sprint or iteration\'s Capacity on the Sprints tab.','must',1],
+['C-2','The suggestion never overwrites a value. “Use” writes it as that row\'s override.','must',1],
+['C-3','Optional capacity source setting (Manual or Availability). With Availability, rows without an override use the suggestion. Every reader uses one shared effective-capacity resolver.','should',2],
+['C-4','A bottleneck doesn\'t change the suggested number by default; it shows as a warning beside it.','must',1],
+['Dashboard'],
+['D-1','New gadget TRI Team Availability: one release across spaces on a shared date axis, each sprint or iteration shaded by availability, with gap-day badges.','must',3],
+['D-2','Follows TRI Release Filter. Releases matched by name, like TRI Release Capacity.','should',3],
+['D-3','Shows totals only, with drill-down to names for spaces the viewer can browse.','must',3],
+['Privacy and access'],
+['S-1','Every read and write is authorized in the resolver against Jira permissions (see table below).','must',1],
+['S-2','Personal data reporting: weekly trigger reports account IDs and erases closed accounts.','must',1],
+['S-3','PRIVACY.md and the Marketplace checklist updated before release.','must',1],
+['S-4','All inputs validated server-side: dates, ranges, region and role allowlists, allocation, account ID.','must',1],
+['S-5','Cover candidates from other teams are listed only from spaces the viewer can browse.','must',2]];
+let rh=`<tr><th>ID</th><th>Requirement</th><th>Priority</th><th>Phase</th></tr>`;
+R.forEach(r=>{rh+=r.length===1?`<tr class="grp"><td colspan="4">${r[0]}</td></tr>`:`<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="pri ${r[2]}">${r[2][0].toUpperCase()+r[2].slice(1)}</span></td><td>${r[3]}</td></tr>`});
+$('reqs').innerHTML=rh;
+const host=$('dlgHost');
+const closeDlg=()=>{host.hidden=true;host.innerHTML=''};
+function dialog(){
+ host.hidden=false;
+ host.innerHTML=`<div class="scrim" id="scrim"><form class="dlg" id="lf" aria-label="Add leave"><h4>Add leave</h4><label for="lp">Person</label><select class="fld" id="lp" style="width:100%">${PEOPLE.map(p=>`<option value="${p.id}">${p.name} · ${RN[p.region]}</option>`).join('')}</select>
+ <div class="row"><div><label for="lfr">From</label><input class="fld" type="date" id="lfr" value="2027-03-25" min="2027-03-01" max="2027-04-30" style="width:100%"><label class="chk"><input type="checkbox" id="lh1"> Starts at midday</label></div><div><label for="lto">To</label><input class="fld" type="date" id="lto" value="2027-04-02" min="2027-03-01" max="2027-04-30" style="width:100%"><label class="chk"><input type="checkbox" id="lh2"> Ends at midday</label></div></div>
+ <div class="count" id="lc"></div><div class="acts"><button type="button" class="btn" id="lx">Cancel</button><button class="btn pri">Add leave</button></div></form></div>`;
+ const calc=()=>{const p=PEOPLE.find(x=>x.id===$('lp').value),a=$('lfr').value,b=$('lto').value;if(!a||!b||a>b){$('lc').textContent='Choose a start date on or before the end date.';return null}
+  let n=0,we=0,ph=[],days=[];range(a,b).forEach((d,i,arr)=>{const w=dow(d);if(!p.days.includes(w)){we++;return}if(HOL[p.region][d]){ph.push(HOL[p.region][d]);return}let v=1;if((i===0&&$('lh1').checked)||(i===arr.length-1&&$('lh2').checked))v=.5;n+=v;days.push([d,v])});
+  let warn='';if(MIN[p.role]){const a=p.alloc/100;const gd=days.filter(([d,v])=>{const c=cov(p.role,d);if(!c||c.gap)return false;const s=state(p,d);const mine=s==='av'?a:s==='half'?a/2:0;return c.n-mine+(v===.5?a/2:0)<MIN[p.role]}).length;if(gd)warn=`<div class="warnbox" style="margin-top:8px"><b>New coverage gap${gd>1?'s':''}.</b> This leave takes ${ROLES[p.role]} below its minimum of ${MIN[p.role]} on ${gd} more working day${gd>1?'s':''}. You can plan cover from the red cells after saving.</div>`}
+  $('lc').innerHTML=`Counts as <b>${n1(n)} working day${n===1?'':'s'}</b>. Skips ${we} non-working day${we===1?'':'s'}${ph.length?` and ${ph.length} public holiday${ph.length>1?'s':''} (${ph.join(', ')})`:''}.`+warn;return{p,days}};
+ ['lp','lfr','lto','lh1','lh2'].forEach(i=>$(i).addEventListener('input',calc));calc();
+ $('lx').onclick=closeDlg;$('scrim').onclick=e=>{if(e.target.id==='scrim')closeDlg()};
+ $('lf').onsubmit=e=>{e.preventDefault();const r=calc();if(!r)return;r.days.forEach(([d,v])=>leave[r.p.id][d]=v);const k=SPRINTS.findIndex(s=>r.days.length&&r.days[0][0]>=s.start&&r.days[0][0]<=s.end);if(k>=0){si=k;view='sprint'}closeDlg();render()};
+ $('lp').focus();
+}
+function coverDialog(role,d){
+ const cur=cover[d]?.[role]||null;
+ const cands=[...PEOPLE.filter(p=>p.role!==role&&p.also.includes(role)).map(p=>({p,where:`Apollo · ${ROLES[p.role]}, can cover ${ROLES[role]}`,s:state(p,d)==='cov'&&coverer(p,d)===role?'av':state(p,d),same:true})),
+  ...EXT.filter(p=>p.role===role).map(p=>({p,where:`${p.team} · ${ROLES[p.role]}`,s:extState(p,d),same:false}))];
+ const why={off:'Away',half:'Half day only',ph:'Public holiday',nwd:'Not a working day',cov:'Already covering'};
+ host.hidden=false;
+ host.innerHTML=`<div class="scrim" id="scrim"><form class="dlg" id="cf" aria-label="Plan cover"><h4>Plan ${ROLES[role]} cover</h4><p style="margin:0 0 6px;color:var(--m-subtle)">${DN[dow(d)]} ${fmt(d)} 2027 · Apollo has ${n1(cov(role,d).n-(cur?1:0))} of the ${MIN[role]} ${ROLES[role]} it needs.</p>
+ <div class="cands">${cands.map((c,i)=>{const ok=c.s==='av';return`<label class="cand${ok?'':' dis'}"><input type="radio" name="cv" value="${c.p.id}" ${ok?'':'disabled'} ${cur===c.p.id||(!cur&&ok&&!cands.slice(0,i).some(x=>x.s==='av'))?'checked':''}><span class="av" style="background:${c.p.col}">${ini(c.p.name)}</span><span class="nm">${c.p.name}<small>${c.where}</small></span><span class="chip ${ok?'ok':'warn'}" style="margin-left:auto">${ok?'Available':why[c.s]||c.s}</span></label>`}).join('')}</div>
+ <p class="note">Cover from another team is sent as a proposal until that person or their space admin confirms it. Their own team's availability drops for the day.</p>
+ <div class="acts">${cur?'<button type="button" class="btn" id="crm">Remove cover</button>':''}<span class="sp"></span><button type="button" class="btn" id="cx">Cancel</button><button class="btn pri">Save cover</button></div></form></div>`;
+ $('cx').onclick=closeDlg;$('scrim').onclick=e=>{if(e.target.id==='scrim')closeDlg()};
+ if(cur)$('crm').onclick=()=>{delete cover[d][role];closeDlg();render()};
+ $('cf').onsubmit=e=>{e.preventDefault();const v=(document.querySelector('input[name=cv]:checked')||{}).value;if(!v)return;(cover[d]||(cover[d]={}))[role]=v;closeDlg();render()};
+}
+$('addLeave').onclick=dialog;$('openDlg').onclick=dialog;
+const jump=$('jumpGap');if(jump)jump.onclick=()=>{si=1;view='sprint';render();$('app').scrollIntoView({behavior:'smooth'})};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!host.hidden)closeDlg()});
+render();
+}
+</script>
+</body>
+</html>
