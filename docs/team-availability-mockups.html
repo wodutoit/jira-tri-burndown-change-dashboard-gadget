@@ -141,6 +141,22 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
 .picker .menu div{padding:8px 10px;display:flex;align-items:center}
 .picker .menu div:first-child{background:var(--m-hover)}
 .note{font-size:12px;color:var(--m-subtlest);margin-top:8px}
+.rc{display:inline-block;font-size:10px;font-weight:700;border-radius:3px;padding:0 5px;vertical-align:1px;background:var(--m-hover);color:var(--m-subtle)}
+.rc-qa{background:light-dark(#F3F0FF,#2B2152);color:light-dark(#5E4DB2,#B8ACF6)}
+.c-cov{background:light-dark(#DFD8FD,#352C63);color:light-dark(#5E4DB2,#C9BFFF)}
+.c-gap{background:var(--over);color:#fff;font-weight:700}
+.c-okc{background:transparent;color:var(--m-subtle);cursor:default;border:1px solid var(--m-border)}
+.g tr.covrow td{background:light-dark(#FBFAFF,#1E1B2B)}
+table.rt{width:100%;border-collapse:collapse;font-size:13px}
+.rt th{font-size:11px;color:var(--m-subtlest);text-align:left;font-weight:600;padding:2px 0}
+.rt td{padding:4px 0;border-top:1px solid var(--m-border)}
+.rt .num{text-align:right}
+.warnbox{margin-top:10px;padding:8px 10px;border-radius:4px;background:var(--over-bg);color:var(--over-text);font-size:12px}
+.cands{display:grid;gap:6px;margin-top:10px}
+.cand{display:flex;align-items:center;gap:4px;border:1px solid var(--m-border);border-radius:6px;padding:8px 10px;cursor:pointer}
+.cand.dis{opacity:.6;cursor:not-allowed}
+.cand input{margin-right:6px}
+.gdot{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--over);color:#fff;font-size:11px;margin-left:6px;padding:0 4px}
 /* dialog */
 .scrim{position:fixed;inset:0;background:rgba(9,30,66,.54);display:grid;place-items:center;padding:16px;z-index:10}
 .dlg{background:var(--m-surface);color:var(--m-text);border-radius:8px;width:min(460px,100%);padding:20px;font:14px/1.45 -apple-system,"Segoe UI",Roboto,Inter,sans-serif;box-shadow:0 20px 40px rgba(0,0,0,.3)}
@@ -219,6 +235,7 @@ s{color:var(--m-subtlest)}
       <div><b>One record per person</b>Home region, working days and leave, shared by every team they're on.</div>
       <div><b>Regional holidays built in</b>2027–2029 for AU states, NZ regions, USA, South Africa, Philippines and Fiji, correctable in app.</div>
       <div><b>Suggested capacity</b>Base Capacity × the team's availability for that sprint or iteration.</div>
+      <div><b>Roles and coverage</b>Each member has a role. A role with a minimum, such as one QA, flags every day it isn't covered, and you can plan cover from a teammate or another team.</div>
       <div><b>Three views</b>Sprint grid, release heatmap, and a cross-space dashboard gadget.</div>
     </div>
   </div>
@@ -269,10 +286,34 @@ s{color:var(--m-subtlest)}
   </div>
 </section>
 
+<section class="band sec tint">
+  <div class="wrap cols">
+    <div>
+      <h2>Roles show where the bottleneck is</h2>
+      <p class="lead">Team availability can look fine at 75% while the only QA is out for three days. Work then piles up in test, so the team-wide number hides the real risk.</p>
+      <p>Each member gets a role on each team. A space can set a minimum for any role, for example “QA needs 1 per working day”. The sprint grid then adds a coverage row for that role. A day is a <b>gap</b> when the role falls below its minimum while anyone else on the team is working.</p>
+      <p>In the mockup, Lindiwe is Apollo's only QA and works from South Africa. In Sprint 14 she has Human Rights Day, Good Friday and Family Day off while the US developer is still working. That's three gap days, even though nobody took leave.</p>
+      <button class="btn pri" id="jumpGap" style="font:600 15px Inter,sans-serif;padding:8px 16px">Show the gaps in Sprint 14</button>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Planning cover</h3>
+      <ul class="tight">
+        <li>Click a <b>Gap</b> cell to see who could cover that day. This includes teammates who list the role under “can cover” (Tom, a developer who can test) and people with that role on other teams (Kai, QA on Zenith).</li>
+        <li>Each candidate shows whether they're free that day. Leave and their own public holidays are taken into account, so Kai in Queensland can't cover Good Friday.</li>
+        <li>Cover from inside the team saves straight away. Cover from another team is a <b>proposal</b> until Kai or a Zenith admin confirms it, because it takes a day away from Zenith.</li>
+        <li>Confirmed cover counts toward the covered team and is subtracted from the coverer's own team, where it shows as “Covering Apollo”.</li>
+        <li>The Add leave dialog warns before saving if the leave would leave a role uncovered.</li>
+      </ul>
+      <h3>Effect on capacity</h3>
+      <p>Gaps don't change the suggested story points by default. They show as a warning next to it, and as a Gaps column on the Sprints tab. Whether a bottleneck should also lower the suggestion is listed under Open decisions.</p>
+    </div>
+  </div>
+</section>
+
 <section class="band sec">
   <div class="wrap">
     <h2>The Sprints tab gets a suggestion column</h2>
-    <p>The existing Capacity table gains Availability and Suggested columns. Capacity still reads override, then Base Capacity, exactly as today. “Use” writes the suggestion as that row's override. A phase 2 setting lets a space use the suggestion automatically for rows with no override.</p>
+    <p>The existing Capacity table gains Availability, Gaps and Suggested columns. Capacity still reads override, then Base Capacity, exactly as today. “Use” writes the suggestion as that row's override. A phase 2 setting lets a space use the suggestion automatically for rows with no override.</p>
     <div class="mock"><div class="mock-body"><div class="scroll"><table class="t" id="capTable"></table></div></div></div>
   </div>
 </section>
@@ -387,6 +428,8 @@ s{color:var(--m-subtlest)}
         <tr><td>Add or edit leave</td><td>The person themselves, or a project admin of any space they're on</td></tr>
         <tr><td>Site-wide holiday corrections</td><td>Jira admins</td></tr>
         <tr><td>Custom days for one space</td><td>Project admins of that space</td></tr>
+        <tr><td>Set roles and role minimums</td><td>Project admins of that space</td></tr>
+        <tr><td>Plan cover</td><td>Project admins of the covered space. Cross-team cover needs confirmation from the coverer or a project admin of their space. Candidates come only from spaces the viewer can browse.</td></tr>
         <tr><td>Dashboard names and days</td><td>Only for spaces the viewer can browse; everyone else sees totals</td></tr>
       </table></div>
       <ul class="tight" style="margin-top:12px">
@@ -408,8 +451,10 @@ s{color:var(--m-subtlest)}
         <h3 style="margin-top:0">Storage (<code>@forge/kvs</code>)</h3>
         <div class="scroll"><table class="req">
           <tr><th>Key</th><th>Holds</th></tr>
-          <tr><td><code>avail-person:{accountId}</code></td><td>Region, working days, leave blocks <code>{start, end, startHalf, endHalf}</code>, <code>updatedAt</code></td></tr>
-          <tr><td><code>avail-team:{projectKey}</code></td><td>Members: <code>{accountId, allocationPct, from, to}</code></td></tr>
+          <tr><td><code>avail-person:{accountId}</code></td><td>Region, working days, “can cover” roles, leave blocks <code>{start, end, startHalf, endHalf}</code>, <code>updatedAt</code></td></tr>
+          <tr><td><code>avail-team:{projectKey}</code></td><td>Members: <code>{accountId, role, allocationPct, from, to}</code>, role minimums, baseline FTE</td></tr>
+          <tr><td><code>avail-cover:{projectKey}</code></td><td>Cover entries: <code>{role, start, end, coverAccountId, fromProjectKey, status: proposed|confirmed}</code></td></tr>
+          <tr><td><code>avail-roles</code></td><td>Site role list (id, name)</td></tr>
           <tr><td><code>avail-holiday-overrides:{region}</code></td><td>Admin-added and hidden dates, site-wide</td></tr>
           <tr><td><code>avail-custom-days:{projectKey}</code></td><td>Non-working days for one space</td></tr>
           <tr><td><code>avail-pdr-state</code></td><td>Reporting progress, so an interrupted run resumes</td></tr>
@@ -436,10 +481,10 @@ s{color:var(--m-subtlest)}
   <div class="wrap">
     <h2>Phasing</h2>
     <div class="phase">
-      <div><b>1 · Foundation</b><ul><li>People tab, regions, allocation</li><li>Leave grid and dialog</li><li>Holiday file and overrides</li><li>Sprint and iteration view</li><li>Suggested column on Sprints tab</li><li>Personal data reporting, privacy docs</li></ul></div>
-      <div><b>2 · Release</b><ul><li>Release heatmap view</li><li>“Use availability” capacity source setting</li><li>Availability summary in the Confluence export</li></ul></div>
+      <div><b>1 · Foundation</b><ul><li>People tab, regions, allocation</li><li>Leave grid and dialog</li><li>Holiday file and overrides</li><li>Sprint and iteration view</li><li>Roles, minimums, gap detection, same-team cover</li><li>Suggested and Gaps columns on Sprints tab</li><li>Personal data reporting, privacy docs</li></ul></div>
+      <div><b>2 · Release</b><ul><li>Release heatmap view</li><li>Cross-team cover with confirmation</li><li>“Use availability” capacity source setting</li><li>Availability summary in the Confluence export</li></ul></div>
       <div><b>3 · Dashboard</b><ul><li>TRI Team Availability gadget</li><li>Release Filter support</li><li>Per-space drill-down with permission check</li></ul></div>
-      <div><b>4 · Later</b><ul><li>Velocity per person-day calibration</li><li>“My availability” self-service page</li><li>2030+ holiday data</li></ul></div>
+      <div><b>4 · Later</b><ul><li>Velocity per person-day calibration</li><li>Test load per QA day, from the Test phase mapping</li><li>“My availability” self-service page</li><li>2030+ holiday data</li></ul></div>
     </div>
   </div>
 </section>
@@ -455,6 +500,9 @@ s{color:var(--m-subtlest)}
       <tr><td>Holiday override scope</td><td>Site-wide per region, plus per-space custom days</td><td>Per space only</td></tr>
       <tr><td>Capacity formula</td><td>Base Capacity × availability</td><td>Story points per person-day</td></tr>
       <tr><td>Baseline for the suggestion</td><td>Record team FTE when Base Capacity is set, so the suggestion scales with joiners and leavers</td><td>Current roster only (suggestion ignores team size changes)</td></tr>
+      <tr><td>Bottleneck and suggested capacity</td><td>Warn only; the number stays Base × availability</td><td>Lower the suggestion by the scarcest role's availability</td></tr>
+      <tr><td>Cross-team cover</td><td>Proposed until the coverer or their space admin confirms</td><td>Saved straight away by the requesting admin</td></tr>
+      <tr><td>Where role lives</td><td>Per team membership, with “can cover” roles on the person</td><td>One role per person across all teams</td></tr>
       <tr><td>Names on the dashboard</td><td>Totals only, with drill-down for project members</td><td>Always show names</td></tr>
       <tr><td>Leave retention</td><td>18 months, then deleted</td><td>Keep for the life of the space</td></tr>
       <tr><td>Editor audit trail</td><td>Store <code>updatedAt</code> only</td><td>Also store <code>updatedBy</code> account ID (more personal data to report)</td></tr>
@@ -481,27 +529,48 @@ const SPRINTS=[
 const HOL={
  'AU-NSW':{'2027-03-26':'Good Friday','2027-03-29':'Easter Monday'},
  'AU-VIC':{'2027-03-08':'Labour Day','2027-03-26':'Good Friday','2027-03-29':'Easter Monday'},
+ 'AU-QLD':{'2027-03-26':'Good Friday','2027-03-29':'Easter Monday'},
  'NZ-WGN':{'2027-03-26':'Good Friday','2027-03-29':'Easter Monday','2027-04-26':'Anzac Day (observed)'},
  'US':{},
  'ZA':{'2027-03-22':'Human Rights Day (observed)','2027-03-26':'Good Friday','2027-03-29':'Family Day','2027-04-27':'Freedom Day'},
  'PH':{'2027-03-10':"Eid'l Fitr (estimated)",'2027-03-25':'Maundy Thursday','2027-03-26':'Good Friday','2027-04-09':'Day of Valor'},
  'FJ':{'2027-03-26':'Good Friday','2027-03-29':'Easter Monday'}};
-const RN={'AU-NSW':'Australia | NSW','AU-VIC':'Australia | VIC','NZ-WGN':'New Zealand | Wellington','US':'USA | Federal','ZA':'South Africa','PH':'Philippines','FJ':'Fiji'};
+const RN={'AU-NSW':'Australia | NSW','AU-VIC':'Australia | VIC','AU-QLD':'Australia | QLD','NZ-WGN':'New Zealand | Wellington','US':'USA | Federal','ZA':'South Africa','PH':'Philippines','FJ':'Fiji'};
+const ROLES={qa:'QA',dev:'Developer',ba:'Business analyst'};
+const MIN={qa:1};
 const PEOPLE=[
- {id:'pn',name:'Priya Nair',region:'AU-NSW',alloc:100,days:[1,2,3,4,5],col:'#0C66E4'},
- {id:'bc',name:'Ben Carter',region:'AU-VIC',alloc:50,days:[1,2,3,4,5],col:'#8270DB'},
- {id:'tb',name:'Tom Becker',region:'US',alloc:100,days:[1,2,3,4,5],col:'#1D9AAA'},
- {id:'ld',name:'Lindiwe Dlamini',region:'ZA',alloc:100,days:[1,2,3,4,5],col:'#216E4E'},
- {id:'mr',name:'Marco Reyes',region:'PH',alloc:100,days:[1,2,3,4,5],col:'#AE2E24'},
- {id:'aw',name:'Aroha Wiremu',region:'NZ-WGN',alloc:100,days:[1,2,3,4],col:'#974F0C'},
- {id:'sv',name:'Sera Vakaloloma',region:'FJ',alloc:100,days:[1,2,3,4,5],col:'#44546F'}];
+ {id:'ld',name:'Lindiwe Dlamini',region:'ZA',alloc:100,days:[1,2,3,4,5],col:'#216E4E',role:'qa',also:[]},
+ {id:'pn',name:'Priya Nair',region:'AU-NSW',alloc:100,days:[1,2,3,4,5],col:'#0C66E4',role:'dev',also:[]},
+ {id:'bc',name:'Ben Carter',region:'AU-VIC',alloc:50,days:[1,2,3,4,5],col:'#8270DB',role:'dev',also:[]},
+ {id:'tb',name:'Tom Becker',region:'US',alloc:100,days:[1,2,3,4,5],col:'#1D9AAA',role:'dev',also:['qa']},
+ {id:'mr',name:'Marco Reyes',region:'PH',alloc:100,days:[1,2,3,4,5],col:'#AE2E24',role:'dev',also:[]},
+ {id:'sv',name:'Sera Vakaloloma',region:'FJ',alloc:100,days:[1,2,3,4,5],col:'#44546F',role:'dev',also:[]},
+ {id:'aw',name:'Aroha Wiremu',region:'NZ-WGN',alloc:100,days:[1,2,3,4],col:'#974F0C',role:'ba',also:['qa']}];
+const EXT=[{id:'kt',name:'Kai Thompson',team:'Zenith',region:'AU-QLD',days:[1,2,3,4,5],col:'#B8336A',role:'qa',leave:{'2027-04-27':1}}];
 const leave={pn:{},bc:{'2027-03-23':1},tb:{'2027-03-24':.5},ld:{'2027-04-20':1,'2027-04-21':1},mr:{},aw:{},sv:{'2027-03-11':.5}};
 ['2027-03-30','2027-03-31','2027-04-01','2027-04-02'].forEach(d=>leave.pn[d]=1);
 range('2027-04-12','2027-04-16').forEach(d=>leave.mr[d]=1);
+const cover={'2027-04-20':{qa:'kt'},'2027-04-21':{qa:'kt'}};
 const ini=n=>n.split(' ').map(w=>w[0]).join('');
-const state=(p,d)=>{const w=dow(d);if(!p.days.includes(w))return(w===0||w===6)?'we':'nwd';if(HOL[p.region][d])return'ph';const l=leave[p.id][d];return l===1?'off':l===.5?'half':'av'};
+const who=id=>PEOPLE.find(p=>p.id===id)||EXT.find(p=>p.id===id);
+const coverer=(p,d)=>{const c=cover[d];if(!c)return null;const r=Object.keys(c).find(k=>c[k]===p.id);return r||null};
+const baseState=(p,d,lv)=>{const w=dow(d);if(!p.days.includes(w))return(w===0||w===6)?'we':'nwd';if(HOL[p.region][d])return'ph';const l=lv[d];return l===1?'off':l===.5?'half':'av'};
+const state=(p,d)=>{const s=baseState(p,d,leave[p.id]);return s==='av'&&coverer(p,d)?'cov':s};
+const extState=(p,d)=>baseState(p,d,p.leave);
 function pstat(p,sp){let max=0,hol=0,lv=0;range(sp.start,sp.end).forEach(d=>{const s=state(p,d);if(s==='we'||s==='nwd')return;max++;if(s==='ph')hol++;else if(s==='off')lv++;else if(s==='half')lv+=.5});return{max,hol,lv,avail:max-hol-lv}}
-function tstat(sp){let M=0,A=0,H=0,L=0;PEOPLE.forEach(p=>{const s=pstat(p,sp),a=p.alloc/100;M+=s.max*a;A+=s.avail*a;H+=s.hol*a;L+=s.lv*a});return{M,A,H,L,f:M?A/M:0}}
+function tstat(sp){let M=0,A=0,H=0,L=0;PEOPLE.forEach(p=>{const s=pstat(p,sp),a=p.alloc/100;M+=s.max*a;A+=s.avail*a;H+=s.hol*a;L+=s.lv*a});
+ range(sp.start,sp.end).forEach(d=>{const c=cover[d];if(c)Object.values(c).forEach(id=>{if(!PEOPLE.some(p=>p.id===id))A+=1})});
+ return{M,A,H,L,f:M?Math.min(1,A/M):0}}
+function cov(role,d){const w=dow(d);if(w===0||w===6)return null;let n=0;
+ PEOPLE.forEach(p=>{if(p.role!==role)return;const s=state(p,d);if(s==='av')n+=1;else if(s==='half')n+=.5});
+ const by=cover[d]?.[role]||null;if(by)n+=1;
+ const work=PEOPLE.some(p=>p.role!==role&&['av','half','cov'].includes(state(p,d)));
+ return{n,by,work,gap:work&&n<(MIN[role]||0)}}
+function rstat(sp){const out={};Object.keys(ROLES).forEach(r=>out[r]={M:0,A:0,gaps:0,n:0});const ds=range(sp.start,sp.end);
+ PEOPLE.forEach(p=>{const o=out[p.role],a=p.alloc/100;o.n++;ds.forEach(d=>{const s=state(p,d);if(s==='we'||s==='nwd')return;o.M+=a;if(s==='av')o.A+=a;else if(s==='half')o.A+=a/2})});
+ ds.forEach(d=>{const c=cover[d];if(c)Object.keys(c).forEach(r=>out[r].A+=1)});
+ Object.keys(MIN).forEach(r=>ds.forEach(d=>{const c=cov(r,d);if(c&&c.gap)out[r].gaps++}));return out}
+const gapsIn=sp=>Object.keys(MIN).reduce((a,r)=>a+rstat(sp)[r].gaps,0);
 const pct=x=>Math.round(x*100)+'%';
 const n1=x=>(Math.round(x*10)/10).toString();
 const tone=f=>f>=.9?'ok':f>=.75?'warn':'bad';
@@ -509,7 +578,8 @@ const toneBg=f=>f>=.9?'var(--ok-bg)':f>=.75?'var(--fill-bg)':'var(--over-bg)';
 const toneTx=f=>f>=.9?'var(--ok-text)':f>=.75?'var(--fill-text)':'var(--over-text)';
 let view='sprint',si=1;
 const $=id=>document.getElementById(id);
-const person=p=>`<span class="av" style="background:${p.col}">${ini(p.name)}</span><span class="nm">${p.name}<small>${RN[p.region]}${p.alloc<100?' · '+p.alloc+'%':''}${p.days.length<5?' · Mon–Thu':''}</small></span>`;
+const roleLine=p=>ROLES[p.role]+(p.also.length?' · can cover '+p.also.map(r=>ROLES[r]).join(', '):'');
+const person=p=>`<span class="av" style="background:${p.col}">${ini(p.name)}</span><span class="nm">${p.name} <span class="rc rc-${p.role}">${ROLES[p.role]}</span><small>${RN[p.region]}${p.alloc<100?' · '+p.alloc+'%':''}${p.days.length<5?' · Mon–Thu':''}${p.also.length?' · can cover '+p.also.map(r=>ROLES[r]).join(', '):''}</small></span>`;
 
 function renderNav(){
  const n=$('nav');
@@ -519,18 +589,29 @@ function renderNav(){
  else n.innerHTML=`<small>${PEOPLE.length} people · team allocation ${n1(PEOPLE.reduce((a,p)=>a+p.alloc/100,0))} FTE</small>`;
 }
 function renderSprint(){
- const sp=SPRINTS[si],ds=range(sp.start,sp.end),t=tstat(sp);
- let h=`<div class="legend"><span><i class="c-av"></i>Available</span><span><i class="c-off"></i>Away</span><span><i class="c-half"></i>Half day</span><span><i class="c-ph"></i>Public holiday (by region)</span><span><i class="c-nwd"></i>Not a working day</span></div><div class="gridwrap"><div class="gscroll"><table class="g"><thead><tr><th style="text-align:left;padding-left:10px">Person</th>`;
+ const sp=SPRINTS[si],ds=range(sp.start,sp.end),t=tstat(sp),rs=rstat(sp);
+ let h=`<div class="legend"><span><i class="c-av"></i>Available</span><span><i class="c-off"></i>Away</span><span><i class="c-half"></i>Half day</span><span><i class="c-ph"></i>Public holiday (by region)</span><span><i class="c-cov"></i>Covering another role</span><span><i class="c-gap"></i>Coverage gap</span></div><div class="gridwrap"><div class="gscroll"><table class="g"><thead><tr><th style="text-align:left;padding-left:10px">Person</th>`;
  ds.forEach(d=>{const w=dow(d);h+=(w===0||w===6)?`<th class="we"></th>`:`<th>${DN[w]}<br>${Number(d.slice(8))}</th>`});
  h+=`<th style="text-align:right;padding-right:10px">Days</th></tr></thead><tbody>`;
  PEOPLE.forEach(p=>{const s=pstat(p,sp);h+=`<tr><td class="who">${person(p)}</td>`;
-  ds.forEach(d=>{const st=state(p,d);const lab=st==='ph'?'Hol':st==='off'?'Away':st==='half'?'½':st==='nwd'?'–':'';const tip=st==='ph'?HOL[p.region][d]:'';
-   h+=`<td><div class="cell c-${st}" data-p="${p.id}" data-d="${d}" ${st==='av'||st==='off'||st==='half'?'tabindex="0" role="button"':''} ${tip?`title="${tip}"`:''} aria-label="${p.name} ${d} ${st}">${lab}</div></td>`});
+  ds.forEach(d=>{const st=state(p,d);const cr=st==='cov'?coverer(p,d):null;const lab=st==='ph'?'Hol':st==='off'?'Away':st==='half'?'½':st==='nwd'?'–':st==='cov'?ROLES[cr]:'';const tip=st==='ph'?HOL[p.region][d]:st==='cov'?`Covering ${ROLES[cr]}`:'';
+   h+=`<td><div class="cell c-${st}" data-p="${p.id}" data-d="${d}" ${['av','off','half'].includes(st)?'tabindex="0" role="button"':''} ${tip?`title="${tip}"`:''} aria-label="${p.name} ${d} ${st}">${lab}</div></td>`});
   h+=`<td class="tot">${n1(s.avail)} / ${s.max}</td></tr>`});
+ Object.keys(MIN).forEach(r=>{h+=`<tr class="covrow"><td class="who"><b>${ROLES[r]} coverage</b><small style="display:block;color:var(--m-subtlest);font-size:11px">needs ${MIN[r]} per working day</small></td>`;
+  ds.forEach(d=>{const c=cov(r,d);if(!c){h+=`<td><div class="cell c-we"></div></td>`;return}
+   if(c.by){const x=who(c.by);h+=`<td><div class="cell c-cov" data-cover="${r}" data-d="${d}" tabindex="0" role="button" title="Covered by ${x.name}${x.team?' ('+x.team+')':''}">${ini(x.name)}</div></td>`}
+   else if(c.gap)h+=`<td><div class="cell c-gap" data-cover="${r}" data-d="${d}" tabindex="0" role="button" title="No ${ROLES[r]} available. Click to plan cover.">Gap</div></td>`;
+   else h+=`<td><div class="cell c-okc" title="${n1(c.n)} ${ROLES[r]} available">${c.work||c.n?n1(c.n):'–'}</div></td>`});
+  h+=`<td class="tot">${rs[r].gaps?`<span class="chip bad">${rs[r].gaps} gap${rs[r].gaps>1?'s':''}</span>`:'<span class="chip ok">covered</span>'}</td></tr>`});
  h+=`<tr class="foot"><td class="who">Team (allocation-weighted)</td><td colspan="${ds.length}"></td><td class="tot">${n1(t.A)} / ${n1(t.M)}</td></tr></tbody></table></div>`;
  const sug=Math.round(BASE*t.f),cur=sp.cap??BASE;
+ let roles=`<table class="rt"><tr><th>Role</th><th class="num">Avail.</th><th class="num">Gaps</th></tr>`;
+ Object.keys(ROLES).forEach(r=>{const o=rs[r];if(!o.n)return;const f=o.M?Math.min(1,o.A/o.M):0;roles+=`<tr><td>${ROLES[r]} <span style="color:var(--m-subtlest)">×${o.n}</span></td><td class="num"><span class="chip ${tone(f)}">${pct(f)}</span></td><td class="num">${MIN[r]?(o.gaps?`<span class="chip bad">${o.gaps}</span>`:'0'):'—'}</td></tr>`});
+ roles+=`</table>`;
+ const gq=rs.qa.gaps;
  h+=`<div class="panel"><div style="font-size:12px;color:var(--m-subtle);font-weight:600">Team availability</div><div class="big">${pct(t.f)}</div><div class="meter"><i style="width:${t.f*100}%;background:var(--${t.f>=.9?'ok':t.f>=.75?'filling':'over'})"></i></div>
  <dl><dt>Person-days available</dt><dd>${n1(t.A)}</dd><dt>Full-team person-days</dt><dd>${n1(t.M)}</dd><dt>Lost to leave</dt><dd>${n1(t.L)}</dd><dt>Lost to public holidays</dt><dd>${n1(t.H)}</dd></dl>
+ <div class="sugg"><div style="font-size:12px;color:var(--m-subtle);margin-bottom:6px">By role</div>${roles}${gq?`<div class="warnbox"><b>Bottleneck: QA.</b> ${gq} working day${gq>1?'s':''} with no QA while others are working. Click a Gap cell to plan cover.</div>`:''}</div>
  <div class="sugg"><div style="font-size:12px;color:var(--m-subtle)">Suggested capacity</div><div class="n">${sug} SP</div><div style="font-size:12px;color:var(--m-subtle);margin:2px 0 10px">${BASE} SP base × ${pct(t.f)} · current capacity ${cur} SP${sp.cap!=null?' (override)':' (base)'}</div><button class="btn" id="useSug" ${sug===cur?'disabled':''}>Use ${sug} SP as capacity</button></div></div></div>`;
  return h;
 }
@@ -539,6 +620,7 @@ function renderRelease(){
  SPRINTS.forEach(s=>h+=`<th>${s.name}<br><span style="font-weight:400">${fmt(s.start)}</span></th>`);
  h+=`<th style="text-align:right;padding-right:10px">Release</th></tr></thead><tbody>`;
  PEOPLE.forEach(p=>{let A=0,M=0;h+=`<tr><td class="who">${person(p)}</td>`;SPRINTS.forEach(s=>{const x=pstat(p,s),f=x.max?x.avail/x.max:0;A+=x.avail;M+=x.max;h+=`<td><div class="hm" style="background:${toneBg(f)};color:${toneTx(f)}">${n1(x.avail)}/${x.max}</div></td>`});h+=`<td class="tot">${pct(A/M)}</td></tr>`});
+ Object.keys(MIN).forEach(r=>{let G=0;h+=`<tr class="covrow"><td class="who"><b>${ROLES[r]} gap days</b></td>`;SPRINTS.forEach(s=>{const g=rstat(s)[r].gaps;G+=g;h+=`<td style="text-align:center">${g?`<span class="chip bad">${g} gap${g>1?'s':''}</span>`:'<span class="chip ok">0</span>'}</td>`});h+=`<td class="tot">${G}</td></tr>`});
  let TA=0,TM=0,sug=0,cap=0;h+=`<tr class="foot"><td class="who">Team availability</td>`;
  SPRINTS.forEach(s=>{const t=tstat(s);TA+=t.A;TM+=t.M;sug+=Math.round(BASE*t.f);cap+=s.cap??BASE;h+=`<td><div class="hm" style="background:${toneBg(t.f)};color:${toneTx(t.f)}">${pct(t.f)}</div></td>`});
  h+=`<td class="tot">${pct(TA/TM)}</td></tr><tr class="foot"><td class="who">Suggested / capacity (SP)</td>`;
@@ -547,11 +629,12 @@ function renderRelease(){
  return h;
 }
 function renderPeople(){
- let h=`<div class="cols-side"><div class="gscroll"><table class="t"><tr><th>Person</th><th>Home region</th><th>Works</th><th class="num">On this team</th><th>Dates on team</th><th></th></tr>`;
- PEOPLE.forEach(p=>{h+=`<tr><td style="white-space:nowrap"><span class="av" style="background:${p.col}">${ini(p.name)}</span>${p.name}</td><td><select class="fld" aria-label="Region for ${p.name}">${Object.keys(RN).map(r=>`<option ${r===p.region?'selected':''}>${RN[r]}</option>`).join('')}</select></td><td><span class="days">${['M','T','W','T','F'].map((x,i)=>`<span class="${p.days.includes(i+1)?'on':''}">${x}</span>`).join('')}</span></td><td class="num"><input class="fld" style="width:64px;text-align:right" value="${p.alloc}" aria-label="Allocation for ${p.name}"> %</td><td style="white-space:nowrap;color:var(--m-subtle)">${p.id==='bc'?'from 1 Mar 2027':'—'}</td><td><span class="btn">Leave…</span></td></tr>`});
- h+=`</table></div><div class="panel"><b>Add a person</b><div class="picker" style="margin-top:8px"><input class="fld" style="width:100%" value="kai" aria-label="Search Jira users"><div class="menu"><div><span class="av" style="background:#1D9AAA">KT</span>Kai Thompson</div><div><span class="av" style="background:#8270DB">KM</span>Kaia Morgan</div></div></div>
+ let h=`<div class="cols-side"><div class="gscroll"><table class="t"><tr><th>Person</th><th>Role on this team</th><th>Can cover</th><th>Home region</th><th>Works</th><th class="num">On this team</th><th></th></tr>`;
+ PEOPLE.forEach(p=>{h+=`<tr><td style="white-space:nowrap"><span class="av" style="background:${p.col}">${ini(p.name)}</span>${p.name}</td><td><select class="fld" aria-label="Role for ${p.name}">${Object.keys(ROLES).map(r=>`<option ${r===p.role?'selected':''}>${ROLES[r]}</option>`).join('')}</select></td><td style="white-space:nowrap">${p.also.length?p.also.map(r=>`<span class="rc rc-${r}">${ROLES[r]}</span>`).join(' '):'<span style="color:var(--m-subtlest)">—</span>'}</td><td><select class="fld" aria-label="Region for ${p.name}">${Object.keys(RN).map(r=>`<option ${r===p.region?'selected':''}>${RN[r]}</option>`).join('')}</select></td><td><span class="days">${['M','T','W','T','F'].map((x,i)=>`<span class="${p.days.includes(i+1)?'on':''}">${x}</span>`).join('')}</span></td><td class="num"><input class="fld" style="width:64px;text-align:right" value="${p.alloc}" aria-label="Allocation for ${p.name}"> %</td><td><span class="btn">Leave…</span></td></tr>`});
+ h+=`</table><div class="note" style="padding:0 8px 8px">Coverage rules for this space: <b>QA</b> needs at least 1 per working day. Roles with no minimum are shown but never flagged.</div></div><div class="panel"><b>Add a person</b><div class="picker" style="margin-top:8px"><input class="fld" style="width:100%" value="kai" aria-label="Search Jira users"><div class="menu"><div><span class="av" style="background:#B8336A">KT</span>Kai Thompson</div><div><span class="av" style="background:#8270DB">KM</span>Kaia Morgan</div></div></div>
+ <label style="display:block;font-size:12px;font-weight:600;color:var(--m-subtle);margin:12px 0 4px">Role on this team</label><select class="fld" style="width:100%"><option>QA</option></select>
  <label style="display:block;font-size:12px;font-weight:600;color:var(--m-subtle);margin:12px 0 4px">Home region</label><select class="fld" style="width:100%"><option>Australia | QLD</option></select>
- <p class="note">Searches Jira users. Only the account ID is saved; name and avatar are looked up each time. Region and working days belong to the person and are shared with every team they're on. Allocation is per team.</p><button class="btn pri">Add to team</button></div></div>`;
+ <p class="note">Searches Jira users. Only the account ID is saved; name and avatar are looked up each time. Region, working days and “can cover” roles belong to the person and are shared with every team they're on. Role and allocation are per team.</p><button class="btn pri">Add to team</button></div></div>`;
  return h;
 }
 function render(){
@@ -562,14 +645,15 @@ function render(){
  renderWorked();renderCap();renderGadget();
 }
 ['sprint','release','people'].forEach(v=>$('v-'+v).onclick=()=>{view=v;render()});
-// paint interaction
 let paint=null;
 const next=(v)=>v===undefined||v===0?1:v===1?.5:0;
 function apply(el){if(!el||!el.classList.contains('cell'))return;const p=el.dataset.p,d=el.dataset.d;if(!p||paint.p!==p)return;const st=state(PEOPLE.find(x=>x.id===p),d);if(!['av','off','half'].includes(st))return;if(paint.v)leave[p][d]=paint.v;else delete leave[p][d];el.className='cell c-'+(paint.v===1?'off':paint.v===.5?'half':'av');el.textContent=paint.v===1?'Away':paint.v===.5?'½':''}
 $('view').addEventListener('pointerdown',e=>{const el=e.target.closest('.cell');if(!el||!el.dataset.p)return;const st=state(PEOPLE.find(x=>x.id===el.dataset.p),el.dataset.d);if(!['av','off','half'].includes(st))return;e.preventDefault();paint={p:el.dataset.p,v:next(leave[el.dataset.p][el.dataset.d])};apply(el)});
 document.addEventListener('pointermove',e=>{if(paint)apply(document.elementFromPoint(e.clientX,e.clientY))});
 document.addEventListener('pointerup',()=>{if(paint){paint=null;render()}});
-$('view').addEventListener('keydown',e=>{const el=e.target.closest('.cell');if(el&&el.dataset.p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();paint={p:el.dataset.p,v:next(leave[el.dataset.p][el.dataset.d])};apply(el);paint=null;const k=el.dataset.p+el.dataset.d;render();const f=document.querySelector(`.cell[data-p="${k.slice(0,2)}"][data-d="${k.slice(2)}"]`);if(f)f.focus()}});
+$('view').addEventListener('click',e=>{const el=e.target.closest('[data-cover]');if(el)coverDialog(el.dataset.cover,el.dataset.d)});
+$('view').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const cv=e.target.closest('[data-cover]');if(cv){e.preventDefault();coverDialog(cv.dataset.cover,cv.dataset.d);return}
+ const el=e.target.closest('.cell');if(el&&el.dataset.p){e.preventDefault();const p=el.dataset.p,d=el.dataset.d;paint={p,v:next(leave[p][d])};apply(el);paint=null;render();const f=document.querySelector(`.cell[data-p="${p}"][data-d="${d}"]`);if(f)f.focus()}});
 
 function renderWorked(){
  const sp=SPRINTS[1];let h=`<tr><th>Person</th><th>Working days</th><th>Holidays</th><th>Leave</th><th>× allocation</th></tr>`;
@@ -578,30 +662,29 @@ function renderWorked(){
  $('worked').innerHTML=h;
 }
 function renderCap(){
- let h=`<tr><th>Sprint</th><th>Dates</th><th>State</th><th>Release</th><th class="num">Availability</th><th class="num">Capacity</th><th class="num">Suggested</th><th class="num">Committed</th><th class="num">Velocity</th></tr>`;
- SPRINTS.forEach((s,i)=>{const t=tstat(s),sug=Math.round(BASE*t.f),cap=s.cap??BASE;h+=`<tr><td style="white-space:nowrap"><b>${s.name}</b></td><td style="white-space:nowrap">${fmt(s.start)} – ${fmt(s.end)}</td><td>${s.state}</td><td>R27.2</td><td class="num"><span class="chip ${tone(t.f)}">${pct(t.f)}</span></td><td class="num">${cap}${s.cap!=null?' <span class="chip inf">override</span>':''}</td><td class="num">${sug} ${sug!==cap?`<button class="btn" data-use="${i}" style="min-height:26px;padding:1px 8px">Use</button>`:''}</td><td class="num">${s.committed}</td><td class="num">${s.velocity??'—'}</td></tr>`});
+ let h=`<tr><th>Sprint</th><th>Dates</th><th>State</th><th>Release</th><th class="num">Availability</th><th class="num">Gaps</th><th class="num">Capacity</th><th class="num">Suggested</th><th class="num">Committed</th><th class="num">Velocity</th></tr>`;
+ SPRINTS.forEach((s,i)=>{const t=tstat(s),g=gapsIn(s),sug=Math.round(BASE*t.f),cap=s.cap??BASE;h+=`<tr><td style="white-space:nowrap"><b>${s.name}</b></td><td style="white-space:nowrap">${fmt(s.start)} – ${fmt(s.end)}</td><td>${s.state}</td><td>R27.2</td><td class="num"><span class="chip ${tone(t.f)}">${pct(t.f)}</span></td><td class="num">${g?`<span class="chip bad" title="Working days with no QA">QA ${g}</span>`:'—'}</td><td class="num">${cap}${s.cap!=null?' <span class="chip inf">override</span>':''}</td><td class="num">${sug} ${sug!==cap?`<button class="btn" data-use="${i}" style="min-height:26px;padding:1px 8px">Use</button>`:''}</td><td class="num">${s.committed}</td><td class="num">${s.velocity??'—'}</td></tr>`});
  $('capTable').innerHTML=h;
  $('capTable').querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{const s=SPRINTS[+b.dataset.use];s.cap=Math.round(BASE*tstat(s).f);render()});
 }
 function renderGadget(){
  const W0=D('2027-03-08'),W1=D('2027-04-30')+864e5,span=W1-W0,x=s=>Math.max(0,Math.min(100,(D(s)-W0)/span*100));
- const ap=SPRINTS.map(s=>{const t=tstat(s);return{name:s.name.replace('Sprint ','S'),start:s.start,end:s.end,f:t.f,M:t.M,A:t.A}});
- const mk=(name,start,end,pc,M)=>({name,start,end,f:pc/100,M,A:M*pc/100});
- const spaces=[{n:'Apollo',k:'Scrum · 7 people',b:ap},
-  {n:'Zenith',k:'Scrum · 6 people',b:[mk('S21','2027-03-15','2027-03-26',88,60),mk('S22','2027-03-29','2027-04-09',69,60),mk('S23','2027-04-12','2027-04-23',93,60)]},
-  {n:'Atlas',k:'Kanban · 5 people',b:[mk('It 7','2027-03-08','2027-03-26',94,75),mk('It 8','2027-03-29','2027-04-16',78,75),mk('It 9','2027-04-19','2027-05-07',90,75)]}];
- let A=0,M=0,low=[];spaces.forEach(sp=>sp.b.forEach(b=>{A+=b.A;M+=b.M;low.push({s:sp.n,...b})}));low.sort((a,b)=>a.f-b.f);
+ const ap=SPRINTS.map(s=>{const t=tstat(s);return{name:s.name.replace('Sprint ','S'),start:s.start,end:s.end,f:t.f,M:t.M,A:t.A,g:gapsIn(s)}});
+ const mk=(name,start,end,pc,M,g)=>({name,start,end,f:pc/100,M,A:M*pc/100,g:g||0});
+ const spaces=[{n:'Apollo',k:'Scrum · 7 people · 1 QA',b:ap},
+  {n:'Zenith',k:'Scrum · 6 people · 2 QA',b:[mk('S21','2027-03-15','2027-03-26',88,60),mk('S22','2027-03-29','2027-04-09',69,60),mk('S23','2027-04-12','2027-04-23',93,60)]},
+  {n:'Atlas',k:'Kanban · 5 people · 1 QA',b:[mk('It 7','2027-03-08','2027-03-26',94,75),mk('It 8','2027-03-29','2027-04-16',78,75,2),mk('It 9','2027-04-19','2027-05-07',90,75)]}];
+ let A=0,M=0,G=0,low=[],gl=[];spaces.forEach(sp=>sp.b.forEach(b=>{A+=b.A;M+=b.M;G+=b.g;low.push({s:sp.n,...b});if(b.g)gl.push(`${sp.n} ${b.name}: ${b.g}`)}));low.sort((a,b)=>a.f-b.f);
  let h=`<div class="bar" style="margin-bottom:8px"><b style="font-size:15px">TRI Team Availability</b><div class="sp"></div><select class="fld" aria-label="Release"><option>R27.2 (from Release Filter)</option></select></div>
- <div class="kpis"><div><small>Release availability</small><b>${pct(A/M)}</b></div><div><small>Person-days lost</small><b>${n1(M-A)}</b></div><div><small>Lowest point</small><b style="font-size:17px">${low[0].s} ${low[0].name} · ${pct(low[0].f)}</b></div></div>
+ <div class="kpis"><div><small>Release availability</small><b>${pct(A/M)}</b></div><div><small>Person-days lost</small><b>${n1(M-A)}</b></div><div><small>QA gap days</small><b style="color:${G?'var(--over-text)':'inherit'}">${G}</b></div><div><small>Lowest point</small><b style="font-size:17px">${low[0].s} ${low[0].name} · ${pct(low[0].f)}</b></div></div>
  <div class="scroll"><div class="tl"><div class="axis">`;
  ['2027-03-08','2027-03-22','2027-04-05','2027-04-19'].forEach(d=>h+=`<span style="left:${x(d)}%">${fmt(d)}</span>`);
  h+=`</div>`;
- spaces.forEach(sp=>{h+=`<div class="row"><div><b>${sp.n}<small>${sp.k}</small></b></div><div class="lane">`;sp.b.forEach(b=>{const l=x(b.start),r=x(iso(D(b.end)+864e5));h+=`<div class="blk" title="${sp.n} ${b.name}: ${pct(b.f)}" style="left:${l}%;width:${r-l}%;background:${toneBg(b.f)};color:${toneTx(b.f)}">${b.name} · ${pct(b.f)}</div>`});h+=`</div></div>`});
+ spaces.forEach(sp=>{h+=`<div class="row"><div><b>${sp.n}<small>${sp.k}</small></b></div><div class="lane">`;sp.b.forEach(b=>{const l=x(b.start),r=x(iso(D(b.end)+864e5));h+=`<div class="blk" title="${sp.n} ${b.name}: ${pct(b.f)}${b.g?`, ${b.g} QA gap days`:''}" style="left:${l}%;width:${r-l}%;background:${toneBg(b.f)};color:${toneTx(b.f)}">${b.name} · ${pct(b.f)}${b.g?`<span class="gdot">${b.g}</span>`:''}</div>`});h+=`</div></div>`});
  const el=x('2027-03-25'),er=x('2027-03-30');
- h+=`<div class="hol" style="left:calc(110px + (100% - 110px)*${el/100});width:calc((100% - 110px)*${(er-el)/100})"></div><div class="holl" style="left:calc(110px + (100% - 110px)*${(el+er)/200})">Easter, 25–29 Mar</div></div></div><p class="note" style="margin-top:28px">Lowest: ${low.slice(0,3).map(b=>`${b.s} ${b.name} ${pct(b.f)}`).join(', ')}. Names stay hidden unless you can browse that space.</p>`;
+ h+=`<div class="hol" style="left:calc(110px + (100% - 110px)*${el/100});width:calc((100% - 110px)*${(er-el)/100})"></div><div class="holl" style="left:calc(110px + (100% - 110px)*${(el+er)/200})">Easter, 25–29 Mar</div></div></div><p class="note" style="margin-top:28px">Red badges count working days with no QA. ${gl.length?'Gaps: '+gl.join(', ')+'.':''} Lowest availability: ${low.slice(0,2).map(b=>`${b.s} ${b.name} ${pct(b.f)}`).join(', ')}. Names stay hidden unless you can browse that space.</p>`;
  $('gadget').innerHTML=h;
 }
-// requirements table
 const R=[
 ['People and teams'],
 ['P-1','Add people to a space\'s team with a Jira user picker. Store the account ID only.','must',1],
@@ -610,8 +693,19 @@ const R=[
 ['P-4','Working-day pattern per person (default Mon–Fri) for part-time staff.','should',1],
 ['P-5','On-team from and to dates, so joiners and leavers only count while on the team.','should',1],
 ['P-6','Removing someone from their last team deletes their person record and leave.','must',1],
+['Roles and coverage'],
+['R-1','Each team member has a role on that team (from a site list: Developer, QA, Business analyst, Designer, Tech lead; admins can add more). The role is set per team, so someone can be QA on one team and a developer on another.','must',1],
+['R-2','Each person can list extra roles they can cover (e.g. a developer who can test). Stored on the person, so it applies on every team.','should',1],
+['R-3','Per space, a role can have a minimum headcount per working day (default: QA needs 1). Roles with no minimum are shown but never flagged.','must',1],
+['R-4','The sprint grid shows a coverage row for each role with a minimum. A day is a gap when that role falls below the minimum while anyone else on the team is working.','must',1],
+['R-5','Sprint and iteration summaries show availability by role and the number of gap days, and name the bottleneck role. The Sprints table shows a gaps column.','must',1],
+['R-6','Clicking a gap lets the user plan cover: a teammate with that role in “can cover”, or someone with that role on another team. Candidates are listed with their availability that day; unavailable people can\'t be chosen.','must',1],
+['R-7','Cover from the same team is saved straight away. Cover from another team is “proposed” until the coverer or a project admin of their space confirms it.','should',2],
+['R-8','A confirmed cover moves that person\'s time for those days: it counts in the covered team and is subtracted from their own team, and shows as “Covering Apollo” there.','must',2],
+['R-9','Release view and the dashboard gadget show gap days per role, per sprint and per space.','must',2],
+['R-10','A user can be notified of new gaps (e.g. when leave is added that leaves QA uncovered) through a banner on the Capacity page. Email or Slack alerts are out of scope.','could',2],
 ['Leave'],
-['L-1','Add a block of leave from one date to another in one action. Weekends, non-working days and holidays inside the block don\'t count, and the dialog shows the real day count before saving.','must',1],
+['L-1','Add a block of leave from one date to another in one action. Weekends, non-working days and holidays inside the block don\'t count, and the dialog shows the real day count before saving. It also warns if the leave creates a coverage gap.','must',1],
 ['L-2','Half days: a single half day, or at the start or end of a block.','must',1],
 ['L-3','In the sprint grid, click a day to cycle away, half day and available. Drag along a row to mark a range. Keyboard: Enter or Space on a focused day.','must',1],
 ['L-4','Leave is entered once per person and shows in every team they belong to.','must',1],
@@ -626,42 +720,60 @@ const R=[
 ['H-5','Settings show the installed data version and years covered, and warn when fewer than 12 months remain.','should',1],
 ['Views'],
 ['V-1','Sprint view: people × days for one sprint, previous/next navigation, opens on the active sprint.','must',1],
-['V-2','Summary per sprint: person-days available and maximum, lost to leave, lost to holidays, availability %.','must',1],
+['V-2','Summary per sprint: person-days available and maximum, lost to leave, lost to holidays, availability %, availability by role.','must',1],
 ['V-3','Kanban spaces use iterations wherever sprints appear.','must',1],
-['V-4','Release view: people × the release\'s mapped sprints, with team availability per sprint and release totals. Needs Release Mapping.','must',2],
+['V-4','Release view: people × the release\'s mapped sprints, with team availability and gap days per sprint and release totals. Needs Release Mapping.','must',2],
 ['Capacity'],
 ['C-1','Suggested capacity = Base Capacity × availability, shown beside each sprint or iteration\'s Capacity on the Sprints tab.','must',1],
 ['C-2','The suggestion never overwrites a value. “Use” writes it as that row\'s override.','must',1],
 ['C-3','Optional capacity source setting (Manual or Availability). With Availability, rows without an override use the suggestion. Every reader uses one shared effective-capacity resolver.','should',2],
+['C-4','A bottleneck doesn\'t change the suggested number by default; it shows as a warning beside it (see open decisions).','must',1],
 ['Dashboard'],
-['D-1','New gadget TRI Team Availability: one release across spaces on a shared date axis, each sprint or iteration shaded by availability.','must',3],
+['D-1','New gadget TRI Team Availability: one release across spaces on a shared date axis, each sprint or iteration shaded by availability, with gap-day badges.','must',3],
 ['D-2','Follows TRI Release Filter. Releases matched by name, like TRI Release Capacity.','should',3],
 ['D-3','Shows totals only, with drill-down to names for spaces the viewer can browse.','must',3],
 ['Privacy and access'],
 ['S-1','Every read and write is authorized in the resolver against Jira permissions (see table below).','must',1],
 ['S-2','Personal data reporting: weekly trigger reports account IDs and erases closed accounts.','must',1],
 ['S-3','PRIVACY.md and the Marketplace checklist updated before release.','must',1],
-['S-4','All inputs validated server-side: dates, ranges, region allowlist, allocation, account ID.','must',1]];
+['S-4','All inputs validated server-side: dates, ranges, region and role allowlists, allocation, account ID.','must',1],
+['S-5','Cover candidates from other teams are listed only from spaces the viewer can browse.','must',2]];
 let rh=`<tr><th>ID</th><th>Requirement</th><th>Priority</th><th>Phase</th></tr>`;
 R.forEach(r=>{rh+=r.length===1?`<tr class="grp"><td colspan="4">${r[0]}</td></tr>`:`<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="pri ${r[2]}">${r[2][0].toUpperCase()+r[2].slice(1)}</span></td><td>${r[3]}</td></tr>`});
 $('reqs').innerHTML=rh;
-// dialog
+const host=$('dlgHost');
+const closeDlg=()=>{host.hidden=true;host.innerHTML=''};
 function dialog(){
- const host=$('dlgHost');host.hidden=false;
+ host.hidden=false;
  host.innerHTML=`<div class="scrim" id="scrim"><form class="dlg" id="lf" aria-label="Add leave"><h4>Add leave</h4><label for="lp">Person</label><select class="fld" id="lp" style="width:100%">${PEOPLE.map(p=>`<option value="${p.id}">${p.name} · ${RN[p.region]}</option>`).join('')}</select>
  <div class="row"><div><label for="lfr">From</label><input class="fld" type="date" id="lfr" value="2027-03-25" min="2027-03-01" max="2027-04-30" style="width:100%"><label class="chk"><input type="checkbox" id="lh1"> Starts at midday</label></div><div><label for="lto">To</label><input class="fld" type="date" id="lto" value="2027-04-02" min="2027-03-01" max="2027-04-30" style="width:100%"><label class="chk"><input type="checkbox" id="lh2"> Ends at midday</label></div></div>
  <div class="count" id="lc"></div><div class="acts"><button type="button" class="btn" id="lx">Cancel</button><button class="btn pri">Add leave</button></div></form></div>`;
  const calc=()=>{const p=PEOPLE.find(x=>x.id===$('lp').value),a=$('lfr').value,b=$('lto').value;if(!a||!b||a>b){$('lc').textContent='Choose a start date on or before the end date.';return null}
   let n=0,we=0,ph=[],days=[];range(a,b).forEach((d,i,arr)=>{const w=dow(d);if(!p.days.includes(w)){we++;return}if(HOL[p.region][d]){ph.push(HOL[p.region][d]);return}let v=1;if((i===0&&$('lh1').checked)||(i===arr.length-1&&$('lh2').checked))v=.5;n+=v;days.push([d,v])});
-  $('lc').innerHTML=`Counts as <b>${n1(n)} working day${n===1?'':'s'}</b>. Skips ${we} non-working day${we===1?'':'s'}${ph.length?` and ${ph.length} public holiday${ph.length>1?'s':''} (${ph.join(', ')})`:''}.`;return{p,days}};
+  let warn='';if(MIN[p.role]){const others=PEOPLE.filter(o=>o.id!==p.id&&o.role===p.role);const gd=days.filter(([d,v])=>v===1&&!cover[d]?.[p.role]&&!others.some(o=>state(o,d)==='av')).length;if(gd)warn=`<div class="warnbox" style="margin-top:8px"><b>${p.name.split(' ')[0]} is this team's only ${ROLES[p.role]}.</b> This leave leaves ${gd} working day${gd>1?'s':''} without ${ROLES[p.role]}. You can plan cover from the gap cells after saving.</div>`}
+  $('lc').innerHTML=`Counts as <b>${n1(n)} working day${n===1?'':'s'}</b>. Skips ${we} non-working day${we===1?'':'s'}${ph.length?` and ${ph.length} public holiday${ph.length>1?'s':''} (${ph.join(', ')})`:''}.`+warn;return{p,days}};
  ['lp','lfr','lto','lh1','lh2'].forEach(i=>$(i).addEventListener('input',calc));calc();
- const close=()=>{host.hidden=true;host.innerHTML=''};
- $('lx').onclick=close;$('scrim').onclick=e=>{if(e.target.id==='scrim')close()};
- $('lf').onsubmit=e=>{e.preventDefault();const r=calc();if(!r)return;r.days.forEach(([d,v])=>leave[r.p.id][d]=v);const k=SPRINTS.findIndex(s=>r.days.length&&r.days[0][0]>=s.start&&r.days[0][0]<=s.end);if(k>=0){si=k;view='sprint'}close();render()};
+ $('lx').onclick=closeDlg;$('scrim').onclick=e=>{if(e.target.id==='scrim')closeDlg()};
+ $('lf').onsubmit=e=>{e.preventDefault();const r=calc();if(!r)return;r.days.forEach(([d,v])=>leave[r.p.id][d]=v);const k=SPRINTS.findIndex(s=>r.days.length&&r.days[0][0]>=s.start&&r.days[0][0]<=s.end);if(k>=0){si=k;view='sprint'}closeDlg();render()};
  $('lp').focus();
 }
+function coverDialog(role,d){
+ const cur=cover[d]?.[role]||null;
+ const cands=[...PEOPLE.filter(p=>p.role!==role&&p.also.includes(role)).map(p=>({p,where:`Apollo · ${ROLES[p.role]}, can cover ${ROLES[role]}`,s:state(p,d)==='cov'&&coverer(p,d)===role?'av':state(p,d),same:true})),
+  ...EXT.filter(p=>p.role===role).map(p=>({p,where:`${p.team} · ${ROLES[p.role]}`,s:extState(p,d),same:false}))];
+ const why={off:'Away',half:'Half day only',ph:'Public holiday',nwd:'Not a working day',cov:'Already covering'};
+ host.hidden=false;
+ host.innerHTML=`<div class="scrim" id="scrim"><form class="dlg" id="cf" aria-label="Plan cover"><h4>Plan ${ROLES[role]} cover</h4><p style="margin:0 0 6px;color:var(--m-subtle)">${DN[dow(d)]} ${fmt(d)} 2027 · Apollo has no ${ROLES[role]} available.</p>
+ <div class="cands">${cands.map((c,i)=>{const ok=c.s==='av';return`<label class="cand${ok?'':' dis'}"><input type="radio" name="cv" value="${c.p.id}" ${ok?'':'disabled'} ${cur===c.p.id||(!cur&&ok&&!cands.slice(0,i).some(x=>x.s==='av'))?'checked':''}><span class="av" style="background:${c.p.col}">${ini(c.p.name)}</span><span class="nm">${c.p.name}<small>${c.where}</small></span><span class="chip ${ok?'ok':'warn'}" style="margin-left:auto">${ok?'Available':why[c.s]||c.s}</span></label>`}).join('')}</div>
+ <p class="note">Cover from another team is sent as a proposal until that person or their space admin confirms it. Their own team's availability drops for the day.</p>
+ <div class="acts">${cur?'<button type="button" class="btn" id="crm">Remove cover</button>':''}<span class="sp"></span><button type="button" class="btn" id="cx">Cancel</button><button class="btn pri">Save cover</button></div></form></div>`;
+ $('cx').onclick=closeDlg;$('scrim').onclick=e=>{if(e.target.id==='scrim')closeDlg()};
+ if(cur)$('crm').onclick=()=>{delete cover[d][role];closeDlg();render()};
+ $('cf').onsubmit=e=>{e.preventDefault();const v=(document.querySelector('input[name=cv]:checked')||{}).value;if(!v)return;(cover[d]||(cover[d]={}))[role]=v;closeDlg();render()};
+}
 $('addLeave').onclick=dialog;$('openDlg').onclick=dialog;
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dlgHost').hidden){$('dlgHost').hidden=true;$('dlgHost').innerHTML=''}});
+const jump=$('jumpGap');if(jump)jump.onclick=()=>{si=1;view='sprint';render();$('app').scrollIntoView({behavior:'smooth'})};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!host.hidden)closeDlg()});
 render();
 }
 </script>
