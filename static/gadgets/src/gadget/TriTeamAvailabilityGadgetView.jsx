@@ -23,6 +23,7 @@ export default function TriTeamAvailabilityGadgetView() {
   const [error, setError] = useState(null);
   const [fetching, setFetching] = useState(false);
   const [open, setOpen] = useState(null); // Set of expanded projectKeys (null = default)
+  const [mode, setMode] = useState('team'); // 'team' | 'role'
 
   const useFilter = !!config?.useDashboardFilter;
   const { filter, filterLoading } = useDashboardReleaseFilter(useFilter);
@@ -82,12 +83,15 @@ export default function TriTeamAvailabilityGadgetView() {
   allPeriods.forEach(p => Object.entries(p.gaps || {}).forEach(([r, n]) => { gapRoles[r] = (gapRoles[r] || 0) + n; }));
   const short = r => roleName(roles, r).slice(0, 1).toUpperCase();
   const th = { position: 'sticky', top: 0, background: 'var(--surface-sunken)', color: 'var(--text-subtle)', fontWeight: 600, fontSize: 10, padding: '4px 1px', textAlign: 'center', borderBottom: '1px solid var(--border)', lineHeight: 1.2, whiteSpace: 'nowrap' };
-  const first = { position: 'sticky', left: 0, zIndex: 2, background: 'var(--surface)', padding: '4px 8px', whiteSpace: 'nowrap', textAlign: 'left', minWidth: LABEL_W, maxWidth: LABEL_W, overflow: 'hidden', textOverflow: 'ellipsis' };
+  // The role view lists people with their teams in brackets, so it needs a wider name column.
+  const labelW = mode === 'role' ? 300 : LABEL_W;
+  const first = { position: 'sticky', left: 0, zIndex: 2, background: 'var(--surface)', padding: '4px 8px', whiteSpace: 'nowrap', textAlign: 'left', minWidth: labelW, maxWidth: labelW, overflow: 'hidden', textOverflow: 'ellipsis' };
   const td = { padding: 1 };
 
   return (
     <div style={{ padding: '14px 16px 16px', fontFamily: 'inherit', color: 'var(--text)', fontSize: 13, opacity: fetching ? 0.7 : 1 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
         {!filterEngaged && kanbanOnly && !(data.releaseNames || []).length ? (
           <div style={{ fontWeight: 700 }}>Active and future iterations</div>
         ) : !filterEngaged ? (
@@ -100,6 +104,20 @@ export default function TriTeamAvailabilityGadgetView() {
             </select>
           </label>
         ) : <div style={{ fontWeight: 700 }}>Release: {filter.releaseName || (kanbanOnly ? 'Active and future iterations' : 'Auto')}</div>}
+          <div role="group" aria-label="Gadget view" style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 4, overflow: 'hidden' }}>
+            {[['team', 'By team'], ['role', 'By role']].map(([k, l]) => (
+              <button key={k} aria-pressed={mode === k} onClick={() => setMode(k)}
+                style={{ border: 'none', borderLeft: k === 'team' ? 'none' : '1px solid var(--border)', padding: '5px 12px', fontSize: 12, fontFamily: 'inherit', cursor: 'pointer', background: mode === k ? 'var(--info-bg)' : 'var(--surface)', color: mode === k ? 'var(--info-text)' : 'var(--text)', fontWeight: mode === k ? 700 : 500 }}>{l}</button>
+            ))}
+          </div>
+        </div>
+        {mode === 'role' ? (
+          <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--text-subtle)', flexWrap: 'wrap' }}>
+            {[['ok', 'Above minimum'], ['tight', 'At minimum (no slack)'], ['bad', 'Below minimum'], ['none', 'No minimum set']].map(([k, l]) => (
+              <span key={k}><i style={{ ...ROLE_TONE[k], display: 'inline-block', width: 10, height: 10, borderRadius: 2, verticalAlign: -1, marginRight: 4 }} />{l}</span>
+            ))}
+          </div>
+        ) : (
         <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--text-subtle)', flexWrap: 'wrap' }}>
           {[['ok', 'Team 90%+'], ['warn', '75–89%'], ['bad', 'Under 75%']].map(([k, l]) => (
             <span key={k}><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: TONE[k].bg, border: `1px solid ${TONE[k].text}`, verticalAlign: -1, marginRight: 4 }} />{l}</span>
@@ -109,6 +127,7 @@ export default function TriTeamAvailabilityGadgetView() {
           ))}
           <span><i style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: 'var(--over)', verticalAlign: -1, marginRight: 4 }} />Coverage gap</span>
         </div>
+        )}
       </div>
 
       {allPeriods.length > 0 && (
@@ -127,7 +146,7 @@ export default function TriTeamAvailabilityGadgetView() {
           <table style={{ borderCollapse: 'separate', borderSpacing: 0, fontSize: 12, width: '100%' }}>
             <thead>
               <tr>
-                <th style={{ ...th, ...first, background: 'var(--surface-sunken)', zIndex: 3, fontSize: 11 }}>Space</th>
+                <th style={{ ...th, ...first, background: 'var(--surface-sunken)', zIndex: 3, fontSize: 11 }}>{mode === 'role' ? 'Role / person / space' : 'Space'}</th>
                 {dates.map(d => (isWeekend(d)
                   ? <th key={d} style={{ ...th, width: 7, padding: 0, ...sep(d) }} />
                   : <th key={d} style={{ ...th, ...sep(d) }}>
@@ -138,10 +157,18 @@ export default function TriTeamAvailabilityGadgetView() {
               </tr>
             </thead>
             <tbody>
-              {ok.map(r => <SpaceRows key={r.projectKey} r={r} dates={dates} roles={roles} sep={sep} first={first} td={td} short={short}
-                canOpen={namesOn && !!r.people} open={openSet.has(r.projectKey)} onToggle={() => toggle(r.projectKey)} timeframeNote={timeframeNote} />)}
+              {mode === 'role'
+                ? <RoleRows spaces={ok} dates={dates} roles={roles} sep={sep} first={first} td={td} namesOn={namesOn} />
+                : ok.map(r => <SpaceRows key={r.projectKey} r={r} dates={dates} roles={roles} sep={sep} first={first} td={td} short={short}
+                  canOpen={namesOn && !!r.people} open={openSet.has(r.projectKey)} onToggle={() => toggle(r.projectKey)} timeframeNote={timeframeNote} />)}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {mode === 'role' && allPeriods.length > 0 && (
+        <div style={{ marginTop: 8, fontSize: 11, color: 'var(--text-subtlest)' }}>
+          Each coverage cell is how many of that role are available that day, counting allocation and half days, against the space's minimum. Amber means no slack: one more absence makes a gap. The top row of each role counts how many spaces are short that day. People split across teams are marked shared: one absence hits every team they're on.
         </div>
       )}
 
@@ -156,7 +183,9 @@ export default function TriTeamAvailabilityGadgetView() {
 
 // One space: its sprint/iteration strip, team availability per day, coverage
 // gaps, and (when expanded) a row per person with the Sprint grid's cells.
-function SpaceRows({ r, dates, roles, sep, first, td, short, canOpen, open, onToggle, timeframeNote }) {
+// Day lookups for one space: per-day totals, which period a day is in, and
+// each person's state that day (first period wins where periods overlap).
+function spaceMaps(r) {
   const dayInfo = {}, periodOf = {}, personDay = {};
   r.periods.forEach(p => {
     Object.entries(p.days || {}).forEach(([d, v]) => { if (!dayInfo[d]) dayInfo[d] = v; });
@@ -166,6 +195,136 @@ function SpaceRows({ r, dates, roles, sep, first, td, short, canOpen, open, onTo
       Object.entries(s.states || {}).forEach(([d, st]) => { if (!personDay[id][d]) personDay[id][d] = st; });
     });
   });
+  return { dayInfo, periodOf, personDay };
+}
+
+const ROLE_TONE = {
+  ok: { background: 'var(--ok-bg)', color: 'var(--ok-text)' },
+  tight: { background: 'var(--filling-bg)', color: 'var(--filling-text)' },
+  bad: { background: 'var(--over)', color: '#fff' },
+  none: { background: 'var(--surface-hover)', color: 'var(--text-subtle)' },
+};
+
+// By role: for each role, a row counting spaces short that day, a row per
+// person in that role (once, with all their teams), and a coverage row per
+// space comparing the role's available headcount with the space's minimum.
+function RoleRows({ spaces, dates, roles, sep, first, td, namesOn }) {
+  const maps = new Map(spaces.map(r => [r.projectKey, spaceMaps(r)]));
+  const present = new Set();
+  spaces.forEach(r => {
+    Object.keys(r.roleCounts || {}).forEach(k => r.roleCounts[k] > 0 && present.add(k));
+    Object.keys(r.roleMinimums || {}).forEach(k => r.roleMinimums[k] > 0 && present.add(k));
+  });
+  const order = [...roles.map(x => x.id).filter(id => present.has(id)), ...[...present].filter(id => !roles.some(x => x.id === id))];
+  const sub = { display: 'block', fontSize: 10, color: 'var(--text-subtlest)', fontWeight: 400 };
+  const tot = { padding: '4px 8px', textAlign: 'right', whiteSpace: 'nowrap', color: 'var(--text-subtle)', fontVariantNumeric: 'tabular-nums' };
+  const weCell = d => <td key={d} style={{ ...td, ...sep(d) }}><div style={WE} /></td>;
+  const rows = [];
+
+  order.forEach(role => {
+    const rName = roleName(roles, role);
+    const inRole = spaces.filter(r => (r.roleCounts?.[role] || 0) > 0 || (r.roleMinimums?.[role] || 0) > 0);
+    // People in the role: unique by account where names are available (a shared
+    // person counts once), otherwise the spaces' headcounts added up.
+    const ids = new Set();
+    let unnamed = 0;
+    inRole.forEach(x => {
+      if (x.people) x.people.filter(m => m.role === role).forEach(m => ids.add(m.accountId));
+      else unnamed += x.roleCounts?.[role] || 0;
+    });
+    const people = ids.size + unnamed;
+    const anyMin = inRole.some(r => (r.roleMinimums?.[role] || 0) > 0);
+    // How many spaces are short of this role each day.
+    let short = 0;
+    rows.push(
+      <tr key={`h-${role}`}>
+        <td style={{ ...first, borderTop: '2px solid var(--border)', background: 'var(--surface-sunken)' }}>
+          <strong style={{ fontSize: 13 }}>{rName}</strong>
+          <span style={sub}>{inRole.length} space{inRole.length === 1 ? '' : 's'} · {people} {people === 1 ? 'person' : 'people'}{anyMin ? '' : ' · no minimums set'}</span>
+        </td>
+        {dates.map(d => {
+          if (isWeekend(d)) return weCell(d);
+          const n = inRole.filter(r => (maps.get(r.projectKey).dayInfo[d]?.gaps || []).includes(role)).length;
+          short += n;
+          return <td key={d} style={{ ...td, ...sep(d), borderTop: '2px solid var(--border)' }}>{n
+            ? <div title={`${dayName(d)} ${fmtDay(d)}: ${n} space${n > 1 ? 's' : ''} short of ${rName}`} style={{ ...CELL, background: 'var(--over)', color: '#fff' }}>{n}</div>
+            : <div style={{ ...CELL, border: '1px solid var(--border-subtle)' }} />}</td>;
+        })}
+        <td style={{ ...tot, borderTop: '2px solid var(--border)' }}>
+          {anyMin ? <span style={{ ...CHIP, ...(short ? { background: 'var(--over-bg)', color: 'var(--over-text)' } : { background: 'var(--ok-bg)', color: 'var(--ok-text)' }) }}>{short ? `${short} gap day${short > 1 ? 's' : ''}` : 'Covered'}</span> : '—'}
+        </td>
+      </tr>
+    );
+
+    // People in this role, once each, with every configured team they're on.
+    if (namesOn) {
+      const byId = new Map();
+      inRole.forEach(r => (r.people || []).filter(m => m.role === role).forEach(m => {
+        if (!byId.has(m.accountId)) byId.set(m.accountId, { m, teams: [] });
+        byId.get(m.accountId).teams.push({ r, alloc: m.allocationPct ?? 100 });
+      }));
+      [...byId.values()].sort((a, b) => (a.m.displayName < b.m.displayName ? -1 : 1)).forEach(({ m, teams }) => {
+        const shared = teams.length > 1;
+        const label = teams.map(t => `${t.r.name}${shared || t.alloc < 100 ? ` ${t.alloc}%` : ''}`).join(', ');
+        let avail = 0, max = 0;
+        rows.push(
+          <tr key={`p-${role}-${m.accountId}`}>
+            <td style={{ ...first, paddingLeft: 22, boxShadow: shared ? 'inset 3px 0 0 var(--filling)' : 'none' }} title={`${m.displayName} (${label})`}>
+              <span style={{ display: 'inline-grid', placeItems: 'center', width: 20, height: 20, borderRadius: '50%', background: avatarColour(m.accountId), color: '#fff', fontSize: 9, fontWeight: 700, marginRight: 6, verticalAlign: 'middle' }}>{initials(m.displayName)}</span>
+              <span style={{ verticalAlign: 'middle' }}>{m.displayName}</span>
+              <span style={{ color: 'var(--text-subtle)', fontSize: 11 }}> ({label})</span>
+              {shared && <span style={{ ...CHIP, marginLeft: 4, fontSize: 10, background: 'var(--filling-bg)', color: 'var(--filling-text)' }} title="On more than one team: an absence hits every one of them">shared</span>}
+            </td>
+            {dates.map(d => {
+              const st = teams.map(t => maps.get(t.r.projectKey).personDay[m.accountId]?.[d]).find(Boolean);
+              if (!st) return isWeekend(d) ? weCell(d) : <td key={d} style={{ ...td, ...sep(d) }} />;
+              if (st.s === 'we') return weCell(d);
+              if (st.s !== 'nwd' && st.s !== 'out') { max++; avail += st.s === 'half' ? 0.5 : (st.s === 'av' || st.s === 'cov') ? 1 : 0; }
+              const lbl = st.s === 'ph' ? 'H' : st.s === 'half' ? '½' : st.s === 'nwd' ? '–' : st.s === 'out' ? '·' : '';
+              const what = st.s === 'ph' ? st.name : st.s === 'off' ? 'Away' : st.s === 'half' ? 'Half day' : st.s === 'nwd' ? 'Not a working day' : st.s === 'out' ? 'Not on the team' : st.s === 'cov' ? 'Covering another role' : st.s === 'away-cover' ? 'Covering another team' : 'Available';
+              return <td key={d} style={{ ...td, ...sep(d) }}><div title={`${m.displayName} (${label}) · ${dayName(d)} ${fmtDay(d)}: ${what}`} style={{ ...CELL, ...STATE_STYLE[st.s], minWidth: 20, height: 26 }}>{lbl}</div></td>;
+            })}
+            <td style={tot}>{n1(avail)} / {n1(max)}</td>
+          </tr>
+        );
+      });
+    }
+
+    // Coverage per space: available headcount for the role vs the minimum.
+    inRole.forEach(r => {
+      const { dayInfo } = maps.get(r.projectKey);
+      const need = r.roleMinimums?.[role] || 0;
+      let gaps = 0, sum = 0, n = 0;
+      rows.push(
+        <tr key={`c-${role}-${r.projectKey}`} style={{ background: 'var(--surface-sunken)' }}>
+          <td style={{ ...first, paddingLeft: 22, background: 'var(--surface-sunken)' }}>
+            {r.name} coverage
+            <span style={sub}>{r.roleCounts?.[role] || 0} {rName} · {need ? `needs ${need} a day` : 'no minimum'}{r.people ? '' : ' · totals only'}</span>
+          </td>
+          {dates.map(d => {
+            if (isWeekend(d)) return weCell(d);
+            const v = dayInfo[d];
+            if (!v) return <td key={d} style={{ ...td, ...sep(d) }} />;
+            if (!v.working) return <td key={d} style={{ ...td, ...sep(d) }}><div title={`${r.name} ${dayName(d)} ${fmtDay(d)}: nobody is working`} style={{ ...CELL, ...STATE_STYLE.nwd }}>–</div></td>;
+            const have = v.have?.[role] ?? 0;
+            sum += have; n++;
+            const k = !need ? 'none' : have < need - 1e-9 ? 'bad' : have <= need + 1e-9 ? 'tight' : 'ok';
+            if (k === 'bad') gaps++;
+            const txt = !need ? `${n1(have)} ${rName} available` : k === 'bad' ? `${n1(have)} of ${n1(need)} ${rName}: below minimum` : k === 'tight' ? `${n1(have)} of ${n1(need)} ${rName}: at minimum, no slack` : `${n1(have)} ${rName} available, minimum ${n1(need)}`;
+            return <td key={d} style={{ ...td, ...sep(d) }}><div title={`${r.name} ${dayName(d)} ${fmtDay(d)}: ${txt}`} style={{ ...CELL, ...ROLE_TONE[k] }}>{n1(have)}</div></td>;
+          })}
+          <td style={tot}>{need
+            ? <span style={{ ...CHIP, ...(gaps ? { background: 'var(--over-bg)', color: 'var(--over-text)' } : { background: 'var(--ok-bg)', color: 'var(--ok-text)' }) }}>{gaps ? `${gaps} day${gaps > 1 ? 's' : ''}` : '0'}</span>
+            : `avg ${n1(n ? sum / n : 0)}`}</td>
+        </tr>
+      );
+    });
+  });
+  return <>{rows}</>;
+}
+
+function SpaceRows({ r, dates, roles, sep, first, td, short, canOpen, open, onToggle, timeframeNote }) {
+  const { dayInfo, periodOf, personDay } = spaceMaps(r);
   const tot = r.periods.reduce((a, p) => ({ A: a.A + p.available, M: a.M + p.maximum, G: a.G + Object.values(p.gaps || {}).reduce((x, n) => x + n, 0) }), { A: 0, M: 0, G: 0 });
   const factor = tot.M ? tot.A / tot.M : 0;
   const hasMinimums = Object.keys(r.roleMinimums || {}).some(k => r.roleMinimums[k] > 0);

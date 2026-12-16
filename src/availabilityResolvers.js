@@ -830,8 +830,15 @@ function register(resolver, deps) {
         return {
           id: String(r.id), name: r.name || String(r.id), start, end, state: r.state || r.status || null,
           ...periodSummary(res),
-          // Team availability and short roles for each working day (no personal data).
-          days: Object.fromEntries(Object.entries(res.daily).map(([d, v]) => [d, { ...v, gaps: gapRoles[d] || [] }])),
+          // For each working day: team availability, roles below their minimum,
+          // how many of each role are available, and whether anyone is working.
+          // Counts only — no personal data.
+          days: Object.fromEntries(Object.entries(res.daily).map(([d, v]) => {
+            const have = {};
+            let working = false;
+            Object.entries(res.coverage).forEach(([role, byDay]) => { if (byDay[d]) { have[role] = byDay[d].have; if (byDay[d].working) working = true; } });
+            return [d, { ...v, gaps: gapRoles[d] || [], have, working }];
+          })),
           people: withPeople ? Object.fromEntries(res.rows.map(row => [row.accountId, {
             lost: row.stats.lv + row.stats.hol, max: row.stats.max, avail: row.stats.avail,
             // Day states only (same detail as the Sprint grid); no other team's key.
@@ -848,7 +855,7 @@ function register(resolver, deps) {
         teamSize: ctx.team.members.length, roleCounts, roleMinimums: ctx.team.roleMinimums, periods,
         // Names are only returned for spaces the viewer can browse (checked
         // above), and not at all when the gadget is set to totals only.
-        people: withPeople ? ctx.team.members.map(m => ({ accountId: m.accountId, role: m.role, displayName: names[m.accountId]?.displayName || 'Unknown user' })) : undefined,
+        people: withPeople ? ctx.team.members.map(m => ({ accountId: m.accountId, role: m.role, allocationPct: A.clampAllocation(m.allocationPct), displayName: names[m.accountId]?.displayName || 'Unknown user' })) : undefined,
       };
     };
 
