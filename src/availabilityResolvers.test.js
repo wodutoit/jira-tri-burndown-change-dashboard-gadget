@@ -337,12 +337,18 @@ test('dashboard rollup: totals-only sends no names; no access means no data', as
   const day = space.periods[0].days['2027-03-26'];
   assert.ok(day.M > 0 && day.A < day.M);
   assert.ok(Array.isArray(day.gaps));
+  // Per-role headcount for the role view: Good Friday is a ZA and NSW holiday, so no QA or dev that day.
+  assert.equal(day.have.qa, 0);
+  assert.equal(typeof space.periods[0].days['2027-03-23'].have.dev, 'number');
+  assert.equal(typeof day.working, 'boolean');
+  assert.equal(space.people.find(m => m.accountId === 'acc-dev-002').allocationPct, 100);
   assert.equal(space.periods[0].people['acc-dev-002'].states['2027-03-26'].s, 'ph');
   assert.equal(space.periods[0].people['acc-dev-002'].states['2027-03-26'].name, 'Good Friday');
   const totalsOnly = await run({ spaces: [{ projectKey: 'APO' }], utcOffsetMinutes: 600, showNames: false });
   assert.equal(totalsOnly.results[0].people, undefined);
   assert.equal(totalsOnly.results[0].periods[0].people, undefined);
   assert.ok(totalsOnly.results[0].periods[0].days['2027-03-26']); // totals stay available without names
+  assert.ok(totalsOnly.results[0].periods[0].days['2027-03-26'].have); // role counts too
   assert.equal(JSON.stringify(totalsOnly).includes('acc-qa-001'), false);
   const denied = await run({ spaces: [{ projectKey: 'SEC' }] });
   assert.match(denied.results[0].error, /access/);
